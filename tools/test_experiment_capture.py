@@ -9,6 +9,7 @@ import ast
 from queue import Queue
 from types import SimpleNamespace
 from pathlib import Path
+from unittest.mock import patch
 
 from experiment_capture import (
     ExperimentLedger,
@@ -39,23 +40,26 @@ class ExperimentLedgerTest(unittest.TestCase):
                 "acquisition_gate_enabled": False,
             }
             controller = SerialConnectionController(Queue(), Queue(), "LLTF", config, temp)
-            window = DataGraphicalWindow(controller, "LLTF", config, temp)
-            self.assertEqual(window.pushButton_empty_room.text(), "Record 60 s empty room")
-            window.language = "zh"
+            with patch.object(DataGraphicalWindow, 'save_gui_config'):
+                window = DataGraphicalWindow(controller, "LLTF", config, temp)
+            window.save_gui_config = lambda **kwargs: None
+            window.language = 'zh'
             window.apply_language()
-            window.refresh_baseline_status()
             self.assertEqual(window.pushButton_empty_room.text(), "采集 60 秒空房参考")
             self.assertEqual(window.pushButton_static_baseline.text(), "采集 60 秒人员站立静止基线")
             self.assertIn("未通过", window.label_empty_room_status.text())
             self.assertIn("人员站立静止基线 60 秒", window.label_baseline_status.text())
-            grid = window.collection_controls_layout
+            # References now belong to the shared capture section, available
+            # from all four experiment pages; action controls stay on paper01.
+            grid = window.reference_controls.layout()
             baseline_rows = [
                 grid.getItemPosition(grid.indexOf(window.pushButton_empty_room))[0],
                 grid.getItemPosition(grid.indexOf(window.pushButton_static_baseline))[0],
             ]
-            action_label_row = grid.getItemPosition(grid.indexOf(window.label_target_4))[0]
             self.assertEqual(baseline_rows[0], baseline_rows[1])
-            self.assertEqual(baseline_rows[0] + 1, action_label_row)
+            self.assertTrue(window.common_capture_group.isAncestorOf(window.pushButton_empty_room))
+            self.assertFalse(window.experiment_tabs.isAncestorOf(window.pushButton_empty_room))
+            self.assertTrue(window.manual_controls_host.isAncestorOf(window.comboBox_collect_target))
             self.assertEqual(window.spinBox_collect_duration.value(), 3)
             window.pushButton_collect_show = lambda: window.pushButton_collect_start.setText("停止")
             window.start_empty_room_reference()

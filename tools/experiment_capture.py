@@ -76,12 +76,16 @@ MANIFEST_COLUMNS = [
     "started_at_utc", "ended_at_utc", "status", "notes",
 ]
 MANIFEST_COLUMNS += [
+    'protocol_id', 'order_condition', 'random_seed', 'planned_label',
+    'planned_trial_index', 'actual_start_ms', 'actual_stop_ms',
+    'operator_pause', 'quality_flag', 'deviation_reason',
     'quality_policy_version', 'baseline_fingerprint', 'connected_ap_bssid',
     'connected_ap_ssid', 'raw_stream_path', 'source_filter_enabled', 'excluded_source_frames',
     'target_frame_count', 'target_sample_rate_hz', 'target_gap_p95_ms', 'target_gap_max_ms',
     'target_long_gap_count', 'target_clock_error_count', 'target_dominant_phy_fraction',
     'target_dominant_phy_gap_max_ms', 'target_dominant_phy_rate_hz', 'needs_retake',
     'target_time_coverage_s',
+    'plan_path', 'plan_sha256', 'collector_bundle_sha256',
 ]
 
 
@@ -357,6 +361,7 @@ class RecordingAccumulator:
     target_start_ns: int | None = None
     target_end_ns: int | None = None
     acquisition_errors: set[str] = field(default_factory=set)
+    protocol_context: dict[str, Any] = field(default_factory=dict)
 
     def add(self, row: dict[str, Any], host_received_ns: int, host_written_ns: int) -> None:
         seq = safe_int(row.get("seq"))
@@ -517,7 +522,9 @@ class ExperimentLedger:
             "calibration_role": calibration_role,
         })
 
-    def begin(self, csv_path: Path, action: str, target_seq: str, duration_ms: int | None = None) -> RecordingAccumulator:
+    def begin(self, csv_path: Path, action: str, target_seq: str,
+              duration_ms: int | None = None,
+              protocol_context: dict[str, Any] | None = None) -> RecordingAccumulator:
         if self.active is not None:
             raise RuntimeError("A recording is already active")
         action = validate_action_label(action)
@@ -543,6 +550,7 @@ class ExperimentLedger:
             configured_duration_ms=duration_ms,
             telemetry_start=self.telemetry.snapshot(),
             baseline_ready_at_start=bool(baseline["ready"]),
+            protocol_context=dict(protocol_context or {}),
         )
         return self.active
 
@@ -660,7 +668,7 @@ class ExperimentLedger:
             'raw_stream_path': self.config.get('raw_stream_path', ''),
             'source_filter_enabled': bool(self.config.get('target_only_recordings', False)),
             'excluded_source_frames': recording.excluded_source_frames,
-            'needs_retake': quality_status == 'fail',
+            'needs_retake': quality_status == 'fail' or status != 'complete',
             "schema_version": recording_schema,
             "recording_id": recording.recording_id,
             "relative_csv_path": recording.csv_path.relative_to(self.data_root).as_posix(),
@@ -776,17 +784,41 @@ class ExperimentLedger:
             "ended_at_utc": iso_utc(ended),
             "status": status,
             "notes": self.config.get("notes", ""),
+            "protocol_id": recording.protocol_context.get("protocol_id", ""),
+            "plan_path": recording.protocol_context.get("plan_path", ""),
+            "plan_sha256": recording.protocol_context.get("plan_sha256", ""),
+            "collector_bundle_sha256": self.config.get("collector_bundle_sha256", ""),
+            "order_condition": recording.protocol_context.get("order_condition", ""),
+            "random_seed": recording.protocol_context.get("random_seed", ""),
+            "planned_label": recording.protocol_context.get("planned_label", action),
+            "planned_trial_index": recording.protocol_context.get("planned_trial_index", ""),
+            "actual_start_ms": recording.protocol_context.get("actual_start_ms", ""),
+            "actual_stop_ms": recording.protocol_context.get("actual_stop_ms", ""),
+            "operator_pause": recording.protocol_context.get("operator_pause", False),
+            "quality_flag": "invalid" if status != "complete" or quality_status == "fail" else quality_status,
+            "deviation_reason": recording.protocol_context.get("deviation_reason", ""),
         }
         sidecar = {
             "schema_version": SCHEMA_VERSION,
             "recording": row,
             "experiment_config": self.config,
+            "protocol_context": recording.protocol_context,
             "telemetry_start": recording.telemetry_start,
             "telemetry_end": telemetry_end,
             "software": {"python_executable": sys.executable, "python_version": sys.version},
+            "artifacts": {p.name: sha256_file(p) for p in
+                          (recording.csv_path, recording.csv_path.with_suffix('.serial.log'),
+                           recording.csv_path.with_suffix('.events.jsonl')) if p.exists()},
         }
+        quality_path = recording.csv_path.with_suffix('.quality.json')
+        quality_path.write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding='utf-8')
+        sidecar['artifacts'][quality_path.name] = sha256_file(quality_path)
         sidecar_path = recording.csv_path.with_suffix(".meta.json")
         sidecar_path.write_text(json.dumps(sidecar, ensure_ascii=False, indent=2), encoding="utf-8")
+        hashes = dict(sidecar['artifacts'])
+        hashes[sidecar_path.name] = sha256_file(sidecar_path)
+        recording.csv_path.with_suffix('.sha256.json').write_text(
+            json.dumps(hashes, ensure_ascii=False, indent=2), encoding='utf-8')
         exists = self.manifest_path.exists() and self.manifest_path.stat().st_size > 0
         if exists:
             with self.manifest_path.open(encoding="utf-8", newline="") as handle:

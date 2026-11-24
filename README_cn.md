@@ -100,11 +100,11 @@ python esp_csi_tool.py
 python esp_csi_tool.py -p COM_RX
 ```
 
-默认界面使用 English、打开 Radar model，并关闭 Wi-Fi Auto connect。Collection 是独立区域：Activity 单独占一行，Raw data 与 Collection 默认各占一半宽度；取消 Radar model 后，Radar model 的标题和内容一起隐藏，Collection 采集控件仍可用。界面说明、曲线颜色、单位和现场操作步骤见 [tools/GUI使用说明_CN.md](tools/GUI使用说明_CN.md)。
+打开 **采集（Collection）** 可选择跨条件跌倒识别、静态增益干预、发包间隔与能耗、动作顺序与时间排查。切换页面时仍可使用串口连接控件。[采集界面使用说明](tools/GUI使用说明_CN.md)
 
 ![CSI-Collect-Console 实际界面截图](docs/_static/csi-collector-interface.png)
 
-截图展示了实际采集界面：Raw data 与 Collection 位于上方并列区域，Activity 在 Collection 中独占一行，Radar model 位于下方并可整体隐藏。
+下图为离线启动后的采集页，包含四个实验子标签。
 
 触发方式可以在运行时切换：
 

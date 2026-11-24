@@ -41,6 +41,7 @@ from datetime import datetime
 from multiprocessing import Process, Queue
 
 from PyQt5.QtWidgets import QApplication, QMainWindow, QMessageBox
+from ui_i18n import LocalizedMessageBox as QMessageBox, LocalizedFileDialog as QFileDialog
 from PyQt5.QtGui import QFontDatabase
 # from PyQt5.QtChart import QChart, QLineSeries,QValueAxis
 from esp_csi_tool_gui import Ui_MainWindow
@@ -48,6 +49,7 @@ from esp_csi_tool_gui import Ui_MainWindow
 from scipy import signal
 import signal as signal_key
 import socket
+import hashlib
 from pathlib import Path
 
 from experiment_capture import (
@@ -55,11 +57,19 @@ from experiment_capture import (
     session_reference_status,
     sha256_file, validate_action_label,
 )
+from capture_plan import CapturePlan, PlanItem, build_plan, save_plan
+from gain_experiment import GainRecorder, automatic_gain_ready
 
 
 CSI_SAMPLE_RATE = 100
 CSI_DISPLAY_INTERVAL_MS = 100
 CSI_DISPLAY_MAX_POINTS = 250
+
+
+def redact_console_password(text: str) -> str:
+    """Hide console passwords, including escaped quotes and truncated lines."""
+    return re.sub(r'(--password(?:\s+|=))(?:"(?:\\.|[^"\\])*(?:"|$)|\S+)',
+                  r'\1[redacted]', text)
 
 
 def resolve_data_root(value='data', working_directory=None):
@@ -91,6 +101,18 @@ def session_identity_metadata(session_id, receiver_id, router_id, sender_id=''):
         'calibration_id': f'{session_id}-CAL01',
         'trial_id_prefix': f'{session_id}-',
     }
+
+
+def collector_identity_metadata():
+    root = Path(__file__).resolve().parent
+    modules = {p.name: sha256_file(p) for p in sorted(root.glob('*.py')) if not p.name.startswith('test_')}
+    identity = {'collector_sha256': sha256_file(Path(__file__).resolve()),
+            'collector_bundle_sha256': hashlib.sha256(json.dumps(modules, sort_keys=True).encode()).hexdigest(),
+            'collector_module_hashes': modules}
+    release_file = root / 'config' / 'release_identity.json'
+    if release_file.exists():
+        identity['expected_release_identity'] = json.loads(release_file.read_text(encoding='utf-8'))
+    return identity
 
 
 class SerialConnectionController:
@@ -438,6 +460,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         super(DataGraphicalWindow, self).__init__(parent)
         self.setupUi(self)
         self.link_state = {}
+        self.wifi_state = 'disconnected'
         self.link_received_at = 0.0
         self.textBrowser_log.document().setMaximumBlockCount(500)
         if experiment_config:
@@ -462,6 +485,9 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.csi_output_type = csi_output_type
         self.experiment_config = experiment_config
         self.data_root = data_root
+        # Layout helpers translate labels during construction, before the
+        # persisted GUI language is loaded below.
+        self.language = 'en'
         self._setup_wifi_selector()
         self._arrange_collection_metadata()
         self._arrange_collection_controls()
@@ -607,6 +633,9 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.verticalLayout_3.insertWidget(3, self.label_empty_room_status)
         self.groupBox_18.setMinimumHeight(350)
         self._arrange_experiment_controls()
+        from research_ui import arrange_collection, install_localization
+        arrange_collection(self)
+        install_localization(self)
         self.refresh_baseline_status()
         self.collect_overlay = QFrame(self.centralwidget)
         self.collect_overlay.setObjectName('collect_overlay')
@@ -699,23 +728,24 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.comboBox_language.setCurrentIndex(language_index)
         self.comboBox_language.currentIndexChanged.connect(self.change_language)
 
-        self.curve_subcarrier_range = np.array([10, 20])
-        self.graphicsView_subcarrier.setYRange(
-            self.curve_subcarrier_range[0], self.curve_subcarrier_range[1])
+        for plot in (self.graphicsView_subcarrier, self.graphicsView_rssi):
+            view = plot.getViewBox()
+            view.setDefaultPadding(0.02)
+            view.enableAutoRange()
         self.graphicsView_subcarrier.addLegend()
 
         self.curve_subcarrier = []
         for i in range(CSI_DATA_COLUMNS):
             curve = self.graphicsView_subcarrier.plot(
-                g_csi_amplitude_array[:, i], name=str(i), pen=csi_vaid_subcarrier_color[i])
+                name=str(i), pen=csi_vaid_subcarrier_color[i])
             self.curve_subcarrier.append(curve)
 
-        self.curve_rssi = self.graphicsView_rssi.plot(
-            g_rssi_array, name='rssi', pen=(255, 255, 255))
+        self.curve_rssi = self.graphicsView_rssi.plot(name='rssi', pen=(255, 255, 255))
 
-        self.wave_filtering_flag = self.checkBox_wave_filtering.isCheckable()
+        self.wave_filtering_flag = self.checkBox_wave_filtering.isChecked()
         self._filter_coefficients = signal.butter(
             8, 20 / (CSI_SAMPLE_RATE / 2), 'lowpass')
+        self._preview_start_counter = g_csi_update_counter
         self._last_csi_update_counter = -1
         self.checkBox_wave_filtering.released.connect(
             self.show_curve_subcarrier_filter)
@@ -858,33 +888,33 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
 
         self.textBrowser_log.setStyleSheet('background:black')
 
-        self.timer_boot_command = QTimer()
+        self.timer_boot_command = QTimer(self)
         self.timer_boot_command.timeout.connect(self.command_boot)
         self.timer_boot_command.setInterval(3000)
         self.boot_command_attempts = 0
         # The serial worker is started by the COM-port button.  This timer is
         # started after a successful connection in toggle_serial_connection().
 
-        self.timer_curve_subcarrier = QTimer()
+        self.timer_curve_subcarrier = QTimer(self)
         self.timer_curve_subcarrier.timeout.connect(self.show_curve_subcarrier)
         self.timer_curve_subcarrier.setInterval(CSI_DISPLAY_INTERVAL_MS)
 
-        self.timer_curve_radar = QTimer()
+        self.timer_curve_radar = QTimer(self)
         self.timer_curve_radar.timeout.connect(self.show_curve_eigenvalue)
         self.timer_curve_radar.setInterval(100)
 
-        self.timer_eigenvalues_table = QTimer()
+        self.timer_eigenvalues_table = QTimer(self)
         self.timer_eigenvalues_table.timeout.connect(
             self.show_eigenvalue_table)
         self.timer_eigenvalues_table.setInterval(100)
 
         self.collect_saved_number = self.spinBox_collect_number.value()
-        self.timer_collect_duration = QTimer()
+        self.timer_collect_duration = QTimer(self)
         self.timer_collect_duration.setInterval(1000)
         self.timer_collect_duration.timeout.connect(self.collect_duration_tick)
 
         self.collect_saved_delay = self.timeEdit_collect_delay.value()
-        self.timer_collect_delay = QTimer()
+        self.timer_collect_delay = QTimer(self)
         self.timer_collect_delay.setInterval(1000)
         self.timer_collect_delay.timeout.connect(self.collect_delay_tick)
         self.collect_total_trials = 0
@@ -896,6 +926,15 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.collect_delay_remaining = 0
         self.collect_duration_remaining = 0
         self._baseline_saved_duration = None
+        self.active_capture_plan = None
+        self.plan_item_index = -1
+        self.plan_items = []
+        self.plan_running = False
+        self.plan_waiting_result = False
+        self.plan_saved_duration = None
+        self.plan_results = {}
+        self.plan_start_monotonic = None
+        self.capture_plan_summary = None
         self.checkBox_complex_csi.stateChanged.connect(self.update_physics_capture_config)
         self.comboBox_collect_target.currentIndexChanged.connect(self.collection_item_changed)
         self.spinBox_collect_number.setToolTip('同一动作建议至少重复 3 次，保持路线与设备位置不变。')
@@ -906,21 +945,21 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.update_physics_capture_config()
 
         self.train_duration = self.timeEdit_train_duration.time()
-        self.timer_train_duration = QTimer()
+        self.timer_train_duration = QTimer(self)
         self.timer_train_duration.setInterval(1000)
         self.timer_train_duration.timeout.connect(
             self.spinBox_train_duration_show)
 
         self.train_delay = self.timeEdit_train_delay.time()
-        self.timer_train_delay = QTimer()
+        self.timer_train_delay = QTimer(self)
         self.timer_train_delay.setInterval(1000)
         self.timer_train_delay.timeout.connect(self.timeEdit_train_delay_show)
 
-        self.timer_status_record = QTimer()
+        self.timer_status_record = QTimer(self)
         self.timer_status_record.timeout.connect(self.show_statistics_status_record)
         self.timer_status_record.setInterval(1000)
 
-        self.timer_evaluate_statistics = QTimer()
+        self.timer_evaluate_statistics = QTimer(self)
         self.timer_evaluate_statistics.timeout.connect(self.show_evaluate_statistics)
         self.timer_evaluate_statistics.setInterval(1000)
 
@@ -995,7 +1034,8 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         return '"' + str(value).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
     def tr_text(self, zh, en):
-        return en if self.language == 'en' else zh
+        from ui_i18n import localize_text
+        return localize_text(en if self.language == 'en' else zh, self.language)
 
     def _arrange_collection_metadata(self):
         """Lay out identity and radio-domain fields used for grouped evaluation."""
@@ -1041,30 +1081,8 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.collection_metadata_layout = grid
 
     def _arrange_display_panels(self):
-        """Place Raw data and Collection side by side, with Radar below."""
-        for nested in (self.splitter_3, self.splitter_raw_data):
-            nested.setMinimumWidth(0)
-        # Let the outer splitter decide the radar width; its nested panes have
-        # wide diagnostic controls but should not reserve the whole window.
-        for pane in (self.layoutWidget1, self.layoutWidget2):
-            pane.setMinimumWidth(0)
-            pane.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.groupBox_16.setMinimumWidth(0)
-        self.groupBox_16.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        for pane in (self.groupBox_14, self.groupBox_18):
-            pane.setMinimumWidth(0)
-            pane.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.splitter_display.insertWidget(0, self.groupBox_raw_data)
-        self.splitter_display.insertWidget(1, self.groupBox_18)
-        for pane in (self.groupBox_raw_data, self.groupBox_18):
-            pane.setMinimumWidth(0)
-            pane.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.groupBox_radar_model.setMinimumWidth(0)
-        self.groupBox_radar_model.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.splitter_display.setStretchFactor(0, 1)
-        self.splitter_display.setStretchFactor(1, 1)
-        self.centralwidget.layout().addWidget(self.groupBox_radar_model)
-        QTimer.singleShot(0, self._apply_default_display_sizes)
+        from research_ui import arrange_main_pages
+        arrange_main_pages(self)
 
     def _detach_collection_panel(self):
         """Move Collection out of Radar so it remains visible independently."""
@@ -1132,6 +1150,224 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         grid.setColumnStretch(3, 1)
         self.verticalLayout_3.insertLayout(1, grid)
         self.collection_controls_layout = grid
+        self.label_capture_plan = QLabel(self.groupBox_18)
+        self.comboBox_plan_condition = QComboBox(self.groupBox_18)
+        self.comboBox_plan_condition.addItem('A：按类别分块', 'A_block')
+        self.comboBox_plan_condition.addItem('B：约束随机', 'B_random')
+        self.comboBox_plan_condition.addItem('C：共同测试随机', 'C_common_test')
+        self.spinBox_plan_groups = QSpinBox(self.groupBox_18)
+        self.spinBox_plan_groups.setRange(1, 50)
+        self.spinBox_plan_groups.setValue(1)
+        self.spinBox_plan_repeats = QSpinBox(self.groupBox_18)
+        self.spinBox_plan_repeats.setRange(1, 100)
+        self.spinBox_plan_repeats.setValue(6)
+        self.spinBox_plan_duration = QSpinBox(self.groupBox_18)
+        self.spinBox_plan_duration.setRange(1, 3600)
+        self.spinBox_plan_duration.setValue(10)
+        self.spinBox_plan_rest = QSpinBox(self.groupBox_18)
+        self.spinBox_plan_rest.setRange(0, 3600)
+        self.spinBox_plan_rest.setValue(10)
+        self.spinBox_plan_seed = QSpinBox(self.groupBox_18)
+        self.spinBox_plan_seed.setRange(0, 2_000_000_000)
+        self.spinBox_plan_seed.setValue(int(time.time_ns() % 2_000_000_000))
+        self.pushButton_plan_generate = QPushButton(self.groupBox_18)
+        self.pushButton_plan_start = QPushButton(self.groupBox_18)
+        self.label_plan_summary = QLabel(self.groupBox_18)
+        self.label_plan_summary.setWordWrap(True)
+        self.pushButton_plan_generate.clicked.connect(self.generate_capture_plan)
+        self.pushButton_plan_start.clicked.connect(self.start_capture_plan)
+        plan_row = QGridLayout()
+        plan_row.setHorizontalSpacing(6)
+        plan_row.addWidget(self.label_capture_plan, 0, 0)
+        plan_row.addWidget(self.comboBox_plan_condition, 0, 1, 1, 3)
+        plan_row.addWidget(QLabel('组数'), 1, 0)
+        plan_row.addWidget(self.spinBox_plan_groups, 1, 1)
+        plan_row.addWidget(QLabel('每类次数'), 1, 2)
+        plan_row.addWidget(self.spinBox_plan_repeats, 1, 3)
+        plan_row.addWidget(QLabel('动作时长(s)'), 2, 0)
+        plan_row.addWidget(self.spinBox_plan_duration, 2, 1)
+        plan_row.addWidget(QLabel('动作间休息(s)'), 2, 2)
+        plan_row.addWidget(self.spinBox_plan_rest, 2, 3)
+        plan_row.addWidget(self.pushButton_plan_generate, 3, 0, 1, 2)
+        plan_row.addWidget(self.pushButton_plan_start, 3, 2, 1, 2)
+        plan_row.addWidget(self.label_plan_summary, 4, 0, 1, 4)
+        plan_row.addWidget(QLabel('随机种子（先登记再生成）'), 5, 0, 1, 2)
+        plan_row.addWidget(self.spinBox_plan_seed, 5, 2, 1, 2)
+        plan_row.setColumnStretch(1, 1)
+        plan_row.setColumnStretch(3, 1)
+        from research_ui import install_experiment_tabs
+        install_experiment_tabs(self, plan_row)
+        self.capture_plan_layout = plan_row
+        self.update_capture_plan_text()
+
+    def update_capture_plan_text(self):
+        if not hasattr(self, 'label_capture_plan'):
+            return
+        self.label_capture_plan.setText(self.tr_text('采集计划', 'Capture plan'))
+        self.pushButton_plan_generate.setText(self.tr_text('生成顺序表', 'Generate plan'))
+        self.pushButton_plan_start.setText(self.tr_text('停止计划采集', 'Stop plan') if getattr(self, 'plan_running', False) else self.tr_text('开始计划采集', 'Start plan'))
+        summary = getattr(self, 'capture_plan_summary', None)
+        if summary:
+            from ui_i18n import localize_text
+            current_status = self.label_plan_summary.text()
+            shown = current_status if getattr(self, 'plan_running', False) and current_status else summary
+            self.label_plan_summary.setText(localize_text(shown, self.language))
+        else:
+            self.label_plan_summary.setText(self.tr_text(
+                '先生成顺序表；采集中不要退出程序或拔出串口。',
+                'Generate a plan first; do not exit or unplug the serial device during capture.'))
+
+    def _plan_actions(self):
+        """Return the fixed pilot action set, independent of the current single-action combobox."""
+        actions = list((self.experiment_config or {}).get('plan_actions', ['static', 'sit down', 'stand up']))
+        if len(actions) != 3 or set(actions) != {'static', 'sit down', 'stand up'}:
+            raise ValueError('plan_actions 必须恰好包含 static、sit down、stand up，可改变排列顺序。')
+        return actions
+
+    def generate_capture_plan(self):
+        if self.plan_running or self.timer_collect_duration.isActive() or self.timer_collect_delay.isActive():
+            return
+        try:
+            condition = self.comboBox_plan_condition.currentData()
+            plan = build_plan(
+                order_condition=condition,
+                actions=self._plan_actions(),
+                groups=self.spinBox_plan_groups.value(),
+                repeats_per_action=self.spinBox_plan_repeats.value(),
+                duration_s=self.spinBox_plan_duration.value(),
+                rest_s=self.spinBox_plan_rest.value(),
+                seed=self.spinBox_plan_seed.value(),
+            )
+            plan_path = Path(self.data_root) / 'plans' / f'{plan.protocol_id}_{condition}_{datetime.now():%Y%m%d_%H%M%S_%f}.json'
+            save_plan(plan, plan_path)
+            self.active_capture_plan = plan
+            self.active_plan_path = plan_path.resolve()
+            self.active_plan_sha256 = sha256_file(plan_path)
+            self.plan_items = list(plan.items)
+            self.plan_item_index = -1
+            self.capture_plan_summary = self.tr_text(
+                f'已生成 {condition}：{plan.groups} 组，{plan.trial_count} 个动作，种子 {plan.seed}；动作与休息共 {plan.estimated_seconds // 60} 分 {plan.estimated_seconds % 60} 秒（另加首段准备与保存确认）；顺序表：{plan_path}。请勿中途退出。',
+                f'Generated {condition}: {plan.groups} group(s), {plan.trial_count} trials, seed {plan.seed}; actions and rest {plan.estimated_seconds // 60}m {plan.estimated_seconds % 60}s (plus initial preparation and save confirmation); plan: {plan_path}. Do not exit during capture.')
+            self.update_capture_plan_text()
+            self.show_textBrowser_log(self.capture_plan_summary)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, self.tr_text('采集计划错误', 'Capture plan error'), str(exc))
+
+    def _apply_plan_item(self, item: PlanItem):
+        self.collection_action_override = item.label
+        self.collection_label_override = item.label
+        self.collect_current_trial = item.trial_index
+        self.collect_action_label = item.label
+        self.spinBox_collect_duration.setValue(self.active_capture_plan.duration_s)
+        self.serial_queue_write.put({'type': 'capture_context', 'context': {
+            'protocol_id': self.active_capture_plan.protocol_id,
+            'paper_id': getattr(self, 'active_paper_id', ''),
+            'paper_protocol': getattr(self, 'active_paper_protocol', ''),
+            'order_condition': item.order_condition,
+            'random_seed': item.seed,
+            'planned_label': item.label,
+            'planned_trial_index': item.trial_index,
+            'plan_path': str(self.active_plan_path),
+            'plan_sha256': self.active_plan_sha256,
+            'operator_pause': False,
+            'deviation_reason': '',
+        }})
+
+    def start_capture_plan(self):
+        if self.plan_running:
+            self.finish_collection(send_stop=True)
+            self.pushButton_plan_start.setText(self.tr_text('开始计划采集', 'Start plan'))
+            return
+        if hasattr(self, 'gain_panel') and (self.gain_panel.active or not self.gain_auto_confirmed()):
+            return
+        if self.timer_collect_duration.isActive() or self.timer_collect_delay.isActive():
+            return
+        # Generate from the displayed controls, including seed, immediately
+        # before locking them. Never execute a stale cached plan.
+        self.active_capture_plan = None
+        if self.active_capture_plan is None:
+            self.generate_capture_plan()
+        if not self.active_capture_plan or not self.plan_items:
+            return
+        if self.experiment_config is None:
+            QMessageBox.warning(self, self.tr_text('需要实验 session', 'Experiment session required'),
+                                self.tr_text('请先建立实验 session。', 'Create an experiment session first.'))
+            return
+        if self.comboBox_send_mode.currentText() != 'router_ping':
+            QMessageBox.warning(self, self.tr_text('链路模式不匹配', 'Link mode mismatch'),
+                                self.tr_text('顺序计划主实验要求 router_ping。', 'The order plan requires router_ping.'))
+            return
+        capture_config = acquisition_defaults(dict(self.experiment_config or {}))
+        capture_config.update(target_mac=self.lineEdit_target_mac.text().strip().lower(),
+                              send_mode=self.comboBox_send_mode.currentText())
+        current_link = dict(self.link_state)
+        current_link['telemetry_age_s'] = current_link.get('telemetry_age_s', 99) + time.monotonic() - self.link_received_at
+        error = preflight_error(capture_config, current_link)
+        if error:
+            QMessageBox.warning(self, self.tr_text('采集条件未满足', 'Capture preflight failed'), error)
+            return
+        self.experiment_config.update(capture_config)
+        self.collection_role_override = 'activity'
+        if not self.apply_collection_metadata():
+            self.collection_role_override = None
+            return
+        if bool(self.experiment_config.get('require_static_baseline', True)):
+            baseline = session_baseline_status(self._session_collection_root(), self.experiment_config)
+            if not baseline['ready']:
+                QMessageBox.warning(self, self.tr_text('静态基线未完成', 'Static baseline missing'), baseline['reason'])
+                self.collection_role_override = None
+                return
+        self.plan_running = True
+        self.plan_waiting_result = False
+        self.plan_results = {}
+        self.plan_saved_duration = self.spinBox_collect_duration.value()
+        self.update_physics_capture_config()
+        self.plan_start_monotonic = time.monotonic()
+        self.plan_item_index = 0
+        self.collect_saved_delay = self.timeEdit_collect_delay.value()
+        self.collect_saved_number = self.spinBox_collect_number.value()
+        self.collect_total_trials = len(self.plan_items)
+        self.set_collect_inputs_enabled(False)
+        self.pushButton_plan_start.setEnabled(True)
+        self.pushButton_collect_start.setEnabled(False)
+        self.pushButton_collect_start.setText(self.tr_text('停止', 'Stop'))
+        self._apply_plan_item(self.plan_items[0])
+        self.pushButton_plan_start.setText(self.tr_text('停止计划采集', 'Stop plan'))
+        self.start_collection_wait()
+
+    def gain_auto_confirmed(self):
+        panel = getattr(self, 'gain_panel', None)
+        if panel is None:
+            return True
+        status = panel.status
+        age = time.monotonic() - panel.received
+        if automatic_gain_ready(status, age):
+            return True
+
+        tr = self.tr_text
+        rate = self.link_state.get('target_rate_hz')
+        if not self.serial_controller.is_connected():
+            message = tr('请先连接接收板串口。', 'Connect the receiver serial port first.')
+        elif status.get('protocol') == 1 and (status.get('forced') or status.get('driver_status') == 2):
+            self.serial_queue_write.put('gain auto')
+            message = tr('已请求恢复自动增益。等增益状态显示“自动”且目标 CSI 恢复后，再开始采集。',
+                         'Automatic gain requested. Wait for automatic mode and target CSI before starting.')
+        else:
+            self.serial_queue_write.put('gain status')
+            if rate is not None and rate <= 0:
+                message = tr('当前目标 CSI 为 0.0 Hz。确认发射板已供电，接收板已连到目标热点。等有效帧恢复后再开始采集。',
+                             'Target CSI is at 0.0 Hz. Check transmitter power and the receiver connection to the target access point. Start after valid frames resume.')
+            elif status.get('protocol') != 1 or age > 3:
+                message = tr('尚未收到最新的增益状态，已重新查询。待读取到接收板状态后再试。',
+                             'No recent gain report. A new status query was sent. Wait for a receiver report and try again.')
+            elif status.get('api_result') != 0:
+                message = tr('接收板报告增益操作失败。请点击“恢复自动增益”，待读回状态后再试。',
+                             'The receiver reported a gain error. Select Restore automatic gain and wait for a fresh report.')
+            else:
+                message = tr('自动增益需要至少 10 个接收包，且最近收到的包需在 1.5 秒内。等接收稳定后再开始采集。',
+                             'Automatic gain requires at least 10 received packets and a packet within the last 1.5 seconds. Wait for reception to stabilize.')
+        QMessageBox.warning(self, tr('自动增益核验', 'Automatic gain check'), message)
+        return False
 
     def _arrange_experiment_controls(self):
         """Add the operator-facing session/config and output controls."""
@@ -1359,6 +1595,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             self.finish_collection(send_stop=True)
             self.timer_boot_command.stop()
             self.serial_controller.stop()
+            self.set_wifi_state('disconnected')
             self.update_serial_connection_ui()
             return
 
@@ -1427,6 +1664,8 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         sender_id = self.lineEdit_sender_id.text().strip()
         config.update({
             'participant_id': self.lineEdit_participant_id.text().strip(),
+            'paper_id': getattr(self, 'active_paper_id', ''),
+            'paper_protocol': getattr(self, 'active_paper_protocol', ''),
             'session_id': session_id,
             'room_id': self.lineEdit_room_id.text().strip(),
             'site_id': self.lineEdit_room_id.text().strip(),
@@ -1444,6 +1683,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         })
         config.update(session_identity_metadata(
             session_id, receiver_id, router_id, sender_id))
+        config.update(collector_identity_metadata())
         return acquisition_defaults(config)
 
     def _apply_experiment_config(self, config, path=None):
@@ -1518,6 +1758,8 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         distance.setValue(max(0.01, self.doubleSpinBox_tx_rx_distance.value()))
         form.addRow(self.tr_text('收发距离（米）', 'Tx/Rx distance (m)'), distance)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=dialog)
+        buttons.button(QDialogButtonBox.Ok).setText(self.tr_text('确定', 'OK'))
+        buttons.button(QDialogButtonBox.Cancel).setText(self.tr_text('取消', 'Cancel'))
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
@@ -1725,10 +1967,8 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.pushButton_collect_start.setText(('Stop' if en else '停止') if collecting else ('Start' if en else '开始'))
         self.pushButton_collect_clean.setText('Clear data' if en else '清空数据')
         self.pushButton_command.setText('Send' if en else '发送')
-        router_connected = self.pushButton_router_connect.text() in {'断开', 'Disconnect'}
-        self.pushButton_router_connect.setText(
-            ('Disconnect' if en else '断开') if router_connected else ('Connect' if en else '连接')
-        )
+        if self.comboBox_send_mode.currentText() != 'espnow_research':
+            self.set_wifi_state(self.wifi_state)
         serial_connected = self.serial_controller.is_connected()
         self.label_serial_port.setText('COM port' if en else 'COM 端口')
         self.pushButton_serial_refresh.setText('Refresh' if en else '刷新')
@@ -1762,12 +2002,48 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         if self.experiment_config:
             title += f" - {self.experiment_config['session_id']} - {self.lineEdit_participant_id.text()} - {self.lineEdit_room_id.text()}"
         self.setWindowTitle(title)
+        for row, (zh, en_label) in enumerate([
+                ('无人 / 静止', 'Empty / still'), ('无人 / 移动', 'Empty / moving'),
+                ('有人 / 静止', 'Occupied / still'), ('有人 / 移动', 'Occupied / moving')]):
+            self.model_evaluate_statistics.item(row, 0).setText(self.tr_text(zh, en_label))
+        for model in (self.model_radio_header, self.model_status_record, self.model_device_info):
+            for row in range(model.rowCount()):
+                for column in range(model.columnCount()):
+                    item = model.item(row, column)
+                    if item:
+                        item.setText(self.display_text(item.text()))
+        legend = self.graphicsView_eigenvalues.plotItem.legend
+        for label, name in zip([entry[1] for entry in legend.items], [
+                self.tr_text('漂移', 'Wander'), self.tr_text('漂移人员阈值', 'Wander occupancy threshold'),
+                self.tr_text('抖动', 'Jitter'), self.tr_text('抖动移动阈值', 'Jitter movement threshold')]):
+            label.setText(name)
+        self.dateTimeEdit_statistics_time.setDisplayFormat('yyyy-MM-dd HH:mm:ss')
+        self.show_curve_eigenvalue()
+        from research_ui import translate_ui
+        translate_ui(self)
+        from ui_i18n import localize_text
+        history = self.textBrowser_log.toPlainText()
+        translated = '\n'.join(localize_text(line, self.language) for line in history.split('\n'))
+        if history != translated:
+            self.textBrowser_log.setPlainText(translated)
+        if getattr(self, 'collect_overlay_state', None):
+            self.collect_action_label = localize_text(self.collect_action_label, self.language)
+            if self.collect_overlay_state == 'countdown':
+                self.show_collection_wait()
+            elif self.collect_overlay_state == 'collecting':
+                self.show_current_collection_trial()
 
     def checkBox_raw_data_show(self):
         global g_display_raw_data
         g_display_raw_data = self.checkBox_raw_data.isChecked()
+        if hasattr(self, 'main_tabs'):
+            g_display_raw_data = True
+            self.timer_curve_subcarrier.start()
+            return
 
-        if self.checkBox_raw_data.isChecked():
+        if hasattr(self, 'main_tabs'):
+            self.groupBox_raw_data.show()
+        elif self.checkBox_raw_data.isChecked():
             self.groupBox_raw_data.show()
         else:
             self.groupBox_raw_data.hide()
@@ -1782,8 +2058,13 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         global g_display_radar_model
 
         g_display_radar_model = self.checkBox_radar_model.isChecked()
+        if hasattr(self, 'main_tabs'):
+            g_display_radar_model = True
+            from research_ui import update_view_timers
+            update_view_timers(self)
+            return
 
-        if self.checkBox_radar_model.isChecked():
+        if hasattr(self, 'main_tabs') or self.checkBox_radar_model.isChecked():
             self.groupBox_radar_model.show()
             self.layoutWidget1.show()
             self.groupBox_19.show()
@@ -1836,38 +2117,23 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             return
         self._last_csi_update_counter = g_csi_update_counter
 
-        # Keep the full buffer for collection, but only draw the newest points
-        # so a high-rate CSI stream cannot make the GUI redraw 500 samples per
-        # curve on every timer tick.
-        display_slice = slice(-CSI_DISPLAY_MAX_POINTS, None)
-        amplitude_data = g_csi_amplitude_array[display_slice]
-        rssi_data = g_rssi_array[display_slice]
+        count = min(CSI_DISPLAY_MAX_POINTS, g_csi_update_counter - self._preview_start_counter)
+        if count <= 0:
+            for curve in (*self.curve_subcarrier, self.curve_rssi):
+                curve.setData([])
+            return
+        amplitude = g_csi_amplitude_array[-count:]
+        rssi = g_rssi_array[-count:]
+        b, a = self._filter_coefficients
+        if self.wave_filtering_flag and count > 3 * max(len(a), len(b)):
+            amplitude = amplitude.copy()
+            self.median_filtering(amplitude)
+            amplitude = signal.filtfilt(b, a, amplitude, axis=0)
+            rssi = signal.filtfilt(b, a, rssi)
 
-        if self.wave_filtering_flag:
-            amplitude_data = amplitude_data.copy()
-            self.median_filtering(amplitude_data)
-            b, a = self._filter_coefficients
-            csi_filtfilt_data = signal.filtfilt(b, a, amplitude_data.T, axis=1).T
-        else:
-            csi_filtfilt_data = amplitude_data
-
-        if self.curve_subcarrier_range[0] > csi_filtfilt_data.min() or self.curve_subcarrier_range[1] < csi_filtfilt_data.max():
-            if csi_filtfilt_data.min() > 0 and self.curve_subcarrier_range[0] > csi_filtfilt_data.min():
-                self.curve_subcarrier_range[0] = csi_filtfilt_data.min() - 1
-            if self.curve_subcarrier_range[1] < csi_filtfilt_data.max():
-                self.curve_subcarrier_range[1] = csi_filtfilt_data.max() + 1
-            self.graphicsView_subcarrier.setYRange(
-                self.curve_subcarrier_range[0], self.curve_subcarrier_range[1])
-
-        for i in range(CSI_DATA_COLUMNS):
-            self.curve_subcarrier[i].setData(csi_filtfilt_data[:, i])
-
-        if self.wave_filtering_flag:
-            csi_filtfilt_rssi = signal.filtfilt(
-                b, a, rssi_data).astype(np.int32)
-        else:
-            csi_filtfilt_rssi = rssi_data
-        self.curve_rssi.setData(csi_filtfilt_rssi)
+        for i, curve in enumerate(self.curve_subcarrier):
+            curve.setData(amplitude[:, i])
+        self.curve_rssi.setData(rssi)
 
         for j in range(g_radio_header_pd.shape[1]):
                 cell_value = g_radio_header_pd.iloc[0, j]
@@ -1876,7 +2142,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
                 elif g_radio_header_pd.columns.values[j] in self.tableView_values.keys():
                     try:
                         str_values = self.tableView_values[g_radio_header_pd.columns.values[j]][int(cell_value)]
-                        item = QStandardItem(str_values)
+                        item = QStandardItem(self.display_text(str_values))
                     except (ValueError, TypeError, KeyError):
                         item = QStandardItem(str(cell_value))
                 else:
@@ -1884,8 +2150,14 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
                     item = QStandardItem(str(cell_value) if cell_value is not None else '')
                 self.model_radio_header.setItem(0, j, item)
 
+    def display_text(self, value):
+        from ui_i18n import localize_text
+        return localize_text(value, self.language)
+
     def show_curve_subcarrier_filter(self):
         self.wave_filtering_flag = self.checkBox_wave_filtering.isChecked()
+        self._last_csi_update_counter = -1
+        self.show_curve_subcarrier()
 
     def show_curve_eigenvalue(self):
         for i in range(RADAR_targetS_LEN):
@@ -1894,7 +2166,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             self.curve_radar_eigenvalue_threshold[i].setData(
                 g_radar_eigenvalue_threshold_array[:, i])
 
-        curve_radar_title = f'{ROOM_STATUS_NAMES[g_radar_status_array[-1,0]]} {HUMAN_STATUS_NAMES[g_radar_status_array[-1,1]]}'
+        curve_radar_title = self.display_text(ROOM_STATUS_NAMES[g_radar_status_array[-1,0]]) + ' / ' + self.display_text(HUMAN_STATUS_NAMES[g_radar_status_array[-1,1]])
         self.graphicsView_eigenvalues.setTitle(curve_radar_title)
 
     def show_eigenvalue_table(self):
@@ -1918,7 +2190,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         for i in range(len(device_info_series)):
             self.model_device_info.setItem(
                 i, 0, QStandardItem(DEVICE_INFO_LABELS_ZH.get(
-                    device_info_series.index[i], device_info_series.index[i])))
+                    device_info_series.index[i], device_info_series.index[i]) if self.language == 'zh' else device_info_series.index[i]))
             self.model_device_info.setItem(
                 i, 1, QStandardItem(str(device_info_series.values[i])))
         # self.tableView_device_info.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
@@ -1994,7 +2266,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
                 0, len(statistic_move_array))
             # print(statistic_move_title)
             self.graphicsView_status_record.setTitle(
-                statistic_move_title + '  Move Count')
+                statistic_move_title + self.tr_text('  移动次数', '  Move Count'))
         except Exception as e:
             print(e)
 
@@ -2007,7 +2279,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
 
         for i in range(g_status_record_pd.shape[0]):
             for j in range(g_status_record_pd.shape[1]):
-                item = QStandardItem(g_status_record_pd.iloc[i, j])
+                item = QStandardItem(self.display_text(g_status_record_pd.iloc[i, j]))
                 self.model_status_record.setItem(i, j, item)
 
     def show_evaluate_statistics(self):
@@ -2050,11 +2322,7 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             # same power cycle. Make the GUI option authoritative whenever a
             # serial session starts.
             self.serial_queue_write.put('wifi_config --disconnect')
-            self.pushButton_router_connect.setText(self.tr_text('连接', 'Connect'))
-            self.pushButton_router_connect.setStyleSheet('color: black')
-            self.label_wifi_status.setText(self.tr_text('未连接（自动连接已关闭）',
-                                                        'Disconnected (auto connect off)'))
-            self.label_wifi_status.setStyleSheet('color: #666;')
+            self.set_wifi_state('disconnected')
 
         if self.boot_command_attempts >= 3:
             self.timer_boot_command.stop()
@@ -2067,18 +2335,38 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
                    f' --predict_outliers_number {self.spinBox_predict_outliers_number.text()}')
         self.serial_queue_write.put(command)
 
-    def command_router_connect(self):
-        if self.pushButton_router_connect.text() in {'连接', 'Connect'}:
-            self.pushButton_router_connect.setText(self.tr_text('断开', 'Disconnect'))
-            self.pushButton_router_connect.setStyleSheet('color: red')
+    def set_wifi_state(self, state):
+        self.wifi_state = state
+        tr = self.tr_text
+        active = state in {'connecting', 'connected', 'lost'}
+        self.pushButton_router_connect.setText(tr('断开', 'Disconnect') if active else tr('连接', 'Connect'))
+        self.pushButton_router_connect.setStyleSheet('color: red;' if active else 'color: black;')
+        if state == 'connected':
+            rate = self.link_state.get('target_rate_hz', 0)
+            message = tr(f'目标 AP：{rate:.1f} Hz', f'Target AP: {rate:.1f} Hz')
+            color = 'green' if rate >= 50 else '#b00020'
+        else:
+            labels = {
+                'disconnected': ('Wi-Fi 未连接', 'Wi-Fi disconnected', '#666'),
+                'connecting': ('正在连接 Wi-Fi…', 'Connecting to Wi-Fi…', '#666'),
+                'lost': ('Wi-Fi 连接已中断', 'Wi-Fi connection lost', '#9a6100'),
+                'failed': ('Wi-Fi 连接超时，请检查热点和密码',
+                           'Wi-Fi connection timed out. Check the access point and password.', '#b00020'),
+            }
+            zh, en, color = labels[state]
+            message = tr(zh, en)
+        self.label_wifi_status.setText(message)
+        self.label_wifi_status.setStyleSheet(f'color: {color};')
 
+    def command_router_connect(self):
+        if self.wifi_state in {'disconnected', 'failed'}:
+            self.set_wifi_state('connecting')
             command = 'wifi_config --ssid ' + self._console_quote(self.lineEdit_router_ssid.text())
             if len(self.lineEdit_router_password.text()) >= 8:
                 command += ' --password ' + self._console_quote(self.lineEdit_router_password.text())
             self.serial_queue_write.put(command)
         else:
-            self.pushButton_router_connect.setText(self.tr_text('连接', 'Connect'))
-            self.pushButton_router_connect.setStyleSheet('color: black')
+            self.set_wifi_state('disconnected')
             command = 'ping --abort'
             self.serial_queue_write.put(command)
             command = 'wifi_config --disconnect'
@@ -2115,9 +2403,16 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
                 '请在实验配置中修改 send_interval_ms 或 csi_output_type，并使用新的 session_id 启动采集。'
             )
             return
+        if re.match(r'^wifi_config\s', command.lstrip(), re.I):
+            if re.search(r'(?:^|\s)(?:--disconnect|-d)(?=\s|$)', command):
+                self.set_wifi_state('disconnected')
+            elif re.search(r'(?:^|\s)(?:--ssid|-s)(?=\s|=)', command):
+                self.set_wifi_state('connecting')
         self.serial_queue_write.put(command)
 
     def command_collect_target_start(self):
+        if hasattr(self, 'gain_panel') and (self.gain_panel.active or not self.gain_auto_confirmed()):
+            return False
         action = self.current_collection_action()
         duration_ms = self.spinBox_collect_duration.value() * 1000
         # Send one acquisition at a time so the configured waiting period can
@@ -2128,7 +2423,16 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         command = (f'radar --collect_number 1' +
                    f' --collect_tagets {action_arg}' +
                    f' --collect_duration {duration_ms}')
+        if not self.plan_running:
+            self.serial_queue_write.put({'type': 'capture_context', 'context': {
+                'paper_id': getattr(self, 'active_paper_id', ''),
+                'paper_protocol': getattr(self, 'active_paper_protocol', ''),
+                'protocol_id': getattr(self, 'active_paper_protocol', ''),
+                'planned_label': action,
+                'planned_trial_index': self.collect_current_trial,
+            }})
         self.serial_queue_write.put(command)
+        return True
 
     def command_collect_target_stop(self):
         command = 'radar --collect_number 0 --collect_tagets unknown'
@@ -2168,6 +2472,11 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.collect_overlay.hide()
 
     def set_collect_inputs_enabled(self, enabled):
+        if hasattr(self, 'experiment_tabs'):
+            # Keep the running experiment visible and its stop button reachable.
+            active_page = self.experiment_tabs.currentIndex()
+            for index in range(self.experiment_tabs.count()):
+                self.experiment_tabs.setTabEnabled(index, enabled or index == active_page)
         for widget in (
             self.lineEdit_participant_id, self.lineEdit_room_id, self.lineEdit_receiver_id,
             self.lineEdit_router_id, self.lineEdit_sender_id, self.lineEdit_target_mac,
@@ -2179,9 +2488,15 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             self.pushButton_new_experiment, self.pushButton_load_experiment,
             self.pushButton_save_experiment, self.pushButton_choose_data_root,
             self.lineEdit_data_root,
+            self.lineEdit_session_id, self.pushButton_collect_clean,
+            self.comboBox_plan_condition, self.spinBox_plan_groups,
+            self.spinBox_plan_repeats, self.spinBox_plan_duration,
+            self.spinBox_plan_rest, self.spinBox_plan_seed, self.pushButton_plan_generate,
         ):
             widget.setEnabled(enabled)
         self.pushButton_empty_room.setEnabled(enabled)
+        if enabled and self.experiment_config:
+            self.pushButton_collect_clean.setEnabled(False)
 
     def selected_collection_action(self):
         return self.comboBox_collect_target.currentData(Qt.UserRole + 1) or 'unknown'
@@ -2341,8 +2656,8 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             return
         self.show_collection_wait()
 
-    def start_collection_wait(self):
-        self.collect_delay_remaining = self.collect_saved_delay
+    def start_collection_wait(self, delay_override=None):
+        self.collect_delay_remaining = self.collect_saved_delay if delay_override is None else int(delay_override)
         if self.collect_delay_remaining <= 0:
             self.begin_current_collection_trial()
             return
@@ -2361,7 +2676,10 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.show_collect_overlay('countdown', text)
 
     def begin_current_collection_trial(self):
-        self.command_collect_target_start()
+        self.trial_command_monotonic = time.monotonic()
+        if not self.command_collect_target_start():
+            self.finish_collection(send_stop=False)
+            return
         self.spinBox_collect_number.setStyleSheet('color: red')
         self.timeEdit_collect_delay.setStyleSheet('color: black')
         self.collect_duration_remaining = self.spinBox_collect_duration.value()
@@ -2377,10 +2695,31 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             text = (f'正在采集：{self.collect_action_label}\n'
                     f'第 {self.collect_current_trial}/{self.collect_total_trials} 次\n'
                     f'剩余 {self.collect_duration_remaining} s')
+        if self.plan_running and self.active_capture_plan.duration_s == 10:
+            elapsed = 10 - self.collect_duration_remaining
+            if self.current_collection_action() == 'static':
+                cue = self.tr_text('全程保持站立静止', 'REMAIN STANDING STILL')
+            elif elapsed < 3:
+                cue = self.tr_text('保持起始姿态', 'HOLD STARTING POSTURE')
+            elif elapsed < 6:
+                cue = self.tr_text('执行动作', 'PERFORM ACTION')
+            else:
+                cue = self.tr_text('保持结束姿态', 'HOLD ENDING POSTURE')
+            text += '\n' + cue
         self.show_collect_overlay('collecting', text)
 
     def collect_duration_tick(self):
         self.collect_duration_remaining -= 1
+        if self.plan_running and self.active_capture_plan.duration_s == 10:
+            elapsed = 10 - self.collect_duration_remaining
+            if elapsed in {3, 6}:
+                self.serial_queue_write.put({
+                    'type': 'capture_event', 'event': 'action_cue' if elapsed == 3 else 'hold_cue',
+                    'host_unix_ms': int(time.time() * 1000), 'host_monotonic_ns': time.monotonic_ns(),
+                    'planned_label': self.current_collection_action(),
+                    'cue_instruction': ('remain_standing_still' if self.current_collection_action() == 'static'
+                                        else 'perform_action' if elapsed == 3 else 'hold_ending_posture'),
+                    'planned_trial_index': self.collect_current_trial})
         if self.collect_duration_remaining <= 0:
             self.timer_collect_duration.stop()
             self.collect_trial_finished()
@@ -2390,16 +2729,52 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
     def collect_trial_finished(self):
         self.command_collect_target_stop()
         self.hide_collect_overlay()
+        if self.plan_running:
+            self.plan_waiting_result = True
+            index = self.collect_current_trial
+            self.label_plan_summary.setText(self.display_text(f'正在等待第 {index} 段落盘与质量确认…'))
+            if index in self.plan_results:
+                self.confirm_plan_trial(self.plan_results.pop(index))
+            else:
+                QTimer.singleShot(7000, lambda: self.plan_confirmation_timeout(index))
+            return
         if self.collect_current_trial < self.collect_total_trials:
             self.collect_current_trial += 1
             self.start_collection_wait()
             return
         self.finish_collection(send_stop=False)
 
+    def plan_confirmation_timeout(self, index):
+        if self.plan_running and self.plan_waiting_result and self.collect_current_trial == index:
+            self.finish_collection(send_stop=True)
+            self.label_plan_summary.setText(self.display_text(f'第 {index} 段保存确认超时，计划已停止。请检查文件后另建补采 session。'))
+
+    def confirm_plan_trial(self, result):
+        if not self.plan_running or not self.plan_waiting_result:
+            return
+        self.plan_waiting_result = False
+        if result.get('status') != 'complete' or result.get('quality_flag') == 'invalid':
+            self.finish_collection(send_stop=True)
+            self.label_plan_summary.setText(self.display_text('本段质量未通过，计划已停止；保留原文件，另建补采 session 并登记原因。'))
+            return
+        if self.plan_item_index + 1 < len(self.plan_items):
+            self.plan_item_index += 1
+            self._apply_plan_item(self.plan_items[self.plan_item_index])
+            self.start_collection_wait(self.active_capture_plan.rest_s)
+        else:
+            self.plan_running = False
+            self.finish_collection(send_stop=False)
+            self.label_plan_summary.setText(self.display_text('计划全部完成并收到逐段保存确认。请检查质量清单并备份 data 与 log。'))
+
     def finish_collection(self, send_stop=True):
         self.timer_collect_delay.stop()
         self.timer_collect_duration.stop()
         if send_stop:
+            if self.plan_running:
+                self.serial_queue_write.put({'type': 'capture_context', 'context': {
+                    'operator_pause': True,
+                    'deviation_reason': 'operator_stopped_plan',
+                }})
             self.command_collect_target_stop()
         self.hide_collect_overlay()
         self.spinBox_collect_number.setValue(self.collect_saved_number)
@@ -2422,11 +2797,24 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.collection_action_override = None
         self.collection_role_override = None
         self.collection_label_override = None
+        self.plan_running = False
+        self.plan_waiting_result = False
+        if self.plan_saved_duration is not None:
+            self.spinBox_collect_duration.setValue(self.plan_saved_duration)
+            self.plan_saved_duration = None
+        self.plan_item_index = -1
+        self.collect_total_trials = 0
+        self.collect_current_trial = 0
+        self.pushButton_plan_start.setText(self.tr_text('开始计划采集', 'Start plan'))
+        self.pushButton_plan_start.setEnabled(True)
+        self.pushButton_collect_start.setEnabled(True)
         self.update_physics_capture_config()
         QTimer.singleShot(1500, self.refresh_baseline_status)
 
     def pushButton_collect_show(self):
         if self.pushButton_collect_start.text() in {'开始', 'Start'}:
+            if hasattr(self, 'gain_panel') and (self.gain_panel.active or not self.gain_auto_confirmed()):
+                return
             if self.experiment_config is None:
                 QMessageBox.warning(
                     self, self.tr_text('需要实验 session', 'Experiment session required'),
@@ -2437,16 +2825,14 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
                 self.collection_action_override is None
                 and self.comboBox_collect_target.currentIndex() == 0)
             if no_collection_item or self.spinBox_collect_number.value() == 0:
-                err = QErrorMessage(self)
-                err.setWindowTitle('采集参数错误')
-                err.showMessage(
-                    '请选择采集项目，并确认采集次数大于 0。')
-                err.show()
+                QMessageBox.warning(self, '采集参数错误', '请选择采集项目，并确认采集次数大于 0。')
                 return
 
             capture_config = acquisition_defaults(dict(self.experiment_config or {}))
             capture_config.update(target_mac=self.lineEdit_target_mac.text().strip().lower(),
-                                  send_mode=self.comboBox_send_mode.currentText())
+                                  send_mode=self.comboBox_send_mode.currentText(),
+                                  paper_id=getattr(self, 'active_paper_id', ''),
+                                  paper_protocol=getattr(self, 'active_paper_protocol', ''))
             current_link = dict(self.link_state)
             current_link['telemetry_age_s'] = current_link.get('telemetry_age_s', 99) + time.monotonic() - self.link_received_at
             error = preflight_error(capture_config, current_link)
@@ -2600,6 +2986,10 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
         self.lineEdit_command.setText(self.comboBox_command.currentData() or '')
 
     def show_textBrowser_log(self, str):
+        from ui_i18n import localize_text
+        if str.startswith('__GAIN__:'):
+            self.gain_panel.update_status(str[len('__GAIN__:'):])
+            return
         plain = re.sub(r'<[^>]+>', '', str)
         if plain.startswith('__LINK__:'):
             state = json.loads(plain[len('__LINK__:'):])
@@ -2609,29 +2999,41 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             dedicated = state.get('mode') == 'espnow_research'
             if not dedicated and state.get('bssid') and state['bssid'] != previous:
                 self.lineEdit_target_mac.setText(state['bssid'])
-                self.textBrowser_log.append(f"已核验 AP：{state['ssid']} / {state['bssid']}；预览仅显示该来源。")
-                g_csi_amplitude_array.fill(0)
-                g_rssi_array.fill(0)
+                self.textBrowser_log.append(localize_text(f"已核验 AP：{state['ssid']} / {state['bssid']}；预览仅显示该来源。", self.language))
+            if state.get('bssid') != previous:
+                self._preview_start_counter = g_csi_update_counter
+                self._last_csi_update_counter = -1
             rate = state.get('target_rate_hz', 0)
-            self.label_wifi_status.setText(f"ESP-NOW 目标：{rate:.1f} Hz" if dedicated else
-                                          (f"目标 AP：{rate:.1f} Hz" if state.get('connected') else 'Wi-Fi 未连接'))
-            self.label_wifi_status.setStyleSheet('color: green' if rate >= 50 else 'color: #b00020')
+            if dedicated:
+                self.label_wifi_status.setText(self.tr_text(f'ESP-NOW 目标：{rate:.1f} Hz',
+                                                           f'ESP-NOW target: {rate:.1f} Hz'))
+                self.label_wifi_status.setStyleSheet('color: green' if rate >= 50 else 'color: #b00020')
+            elif self.wifi_state != 'disconnected':
+                if state.get('connected'):
+                    self.set_wifi_state('connected')
+                elif self.wifi_state == 'connected':
+                    self.set_wifi_state('lost')
             return
         if plain.startswith('__REJECTED__:'):
-            if self.pushButton_collect_start.text() not in {'开始', 'Start'}:
+            if self.plan_running or self.pushButton_collect_start.text() not in {'开始', 'Start'}:
                 self.finish_collection(send_stop=True)
             QMessageBox.warning(self, '采集已停止', plain[len('__REJECTED__:'):])
             return
         if plain.startswith('__QUALITY__:'):
             result = json.loads(plain[len('__QUALITY__:'):])
-            self.textBrowser_log.append(f"采集质量：{result['quality_status']}；{result['quality_reasons']}；"
-                                        + ('请补采该段。' if result.get('needs_retake') else '已保存。'))
+            self.textBrowser_log.append(localize_text(f"采集质量：{result['quality_status']}；{result['quality_reasons']}；"
+                                        + ('请补采该段。' if result.get('needs_retake') else '已保存。'), self.language))
+            if self.plan_running and result.get('planned_trial_index') == self.collect_current_trial:
+                if self.plan_waiting_result:
+                    self.confirm_plan_trial(result)
+                else:
+                    self.plan_results[self.collect_current_trial] = result
             self.refresh_baseline_status()
             return
         if '__WIFI_IP__' in plain:
-            self.label_wifi_status.setText(self.tr_text('Wi-Fi 密码正确，已获取 IP', 'Wi-Fi password accepted, IP acquired'))
-            self.label_wifi_status.setStyleSheet('color: green; font-weight: 600;')
-            self.textBrowser_log.append(self.tr_text('Wi-Fi 密码正确，已获取 IP 地址', 'Wi-Fi password accepted, IP address acquired'))
+            if self.wifi_state != 'disconnected':
+                self.set_wifi_state('connected')
+                self.textBrowser_log.append(self.tr_text('Wi-Fi 已获取 IP 地址', 'Wi-Fi acquired an IP address'))
             return
         csi_status = re.search(r'__CSI_STATUS__:(\d+):([^:]*):(\d+):(\d+):(\d+):(\d+)', plain)
         if csi_status:
@@ -2642,17 +3044,19 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             null_responses = int(csi_status.group(5))
             wifi_connected = bool(int(csi_status.group(6)))
             if send_mode == 'espnow_research':
-                display = f"ESP-NOW CSI：{received} 帧；目标 {self.link_state.get('target_rate_hz', 0):.1f} Hz"
+                rate = self.link_state.get('target_rate_hz', 0)
+                display = self.tr_text(f'ESP-NOW CSI：{received} 帧，目标 {rate:.1f} Hz',
+                                       f'ESP-NOW CSI: {received} frames, target {rate:.1f} Hz')
                 self.label_wifi_status.setText(display)
             elif not wifi_connected:
                 display = self.tr_text('Wi-Fi 未连接，CSI 已停止',
                                        'Wi-Fi disconnected, CSI stopped')
-                self.label_wifi_status.setText(display)
-                self.label_wifi_status.setStyleSheet('color: #666;')
+                if self.wifi_state == 'connected':
+                    self.set_wifi_state('lost')
             elif received > 0:
                 display = self.tr_text(f'CSI 已接收：{received} 帧', f'CSI received: {received} frames')
-                self.label_wifi_status.setText(f"目标 AP：{self.link_state.get('target_rate_hz', 0):.1f} Hz")
-                self.label_wifi_status.setStyleSheet('color: green' if self.link_state.get('target_rate_hz', 0) >= 50 else 'color: #b00020')
+                if self.wifi_state == 'connected':
+                    self.set_wifi_state('connected')
             else:
                 display = self.tr_text(
                     'Wi-Fi 已连接，但当前没有 CSI 帧；请检查触发流量/AP 信道',
@@ -2669,21 +3073,26 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             channel = int(scan_match.group(2))
             if channel > 14:
                 return
-            display_ssid = f'{ssid} (ch {channel}, {scan_match.group(3)} dBm)'
+            display_ssid = self.tr_text(f'{ssid}（信道 {channel}，{scan_match.group(3)} dBm）', f'{ssid} (ch {channel}, {scan_match.group(3)} dBm)')
             if ssid and self.comboBox_wifi_network.findData(ssid) < 0:
                 if self.comboBox_wifi_network.count() == 1 and self.comboBox_wifi_network.itemText(0).startswith(('扫描', '正在', 'Scan', 'Scanning')):
                     self.comboBox_wifi_network.clear()
                 self.comboBox_wifi_network.addItem(display_ssid, ssid)
-        if 'IP_EVENT_STA_GOT_IP' in plain:
-            self.label_wifi_status.setText(self.tr_text('Wi-Fi 密码正确，已获取 IP', 'Wi-Fi password accepted, IP acquired'))
-            self.label_wifi_status.setStyleSheet('color: green; font-weight: 600;')
-        elif 'sta disconnected' in plain or 'disconnect' in plain.lower() and 'wifi' in plain.lower():
-            self.label_wifi_status.setText(self.tr_text('连接失败：密码错误或网络不可用', 'Connection failed: wrong password or network unavailable'))
-            self.label_wifi_status.setStyleSheet('color: #b00020; font-weight: 600;')
-        self.textBrowser_log.append(str)
+        if 'IP_EVENT_STA_GOT_IP' in plain and self.wifi_state != 'disconnected':
+            self.set_wifi_state('connected')
+        elif re.search(r'\bwifi_cmd:\s*Wi-Fi connection timed out\b', plain, re.I):
+            if self.wifi_state == 'connecting':
+                self.set_wifi_state('failed')
+        elif self.wifi_state == 'connected' and re.search(r'\bsta disconnected, reason=', plain, re.I):
+            self.set_wifi_state('lost')
+        self.textBrowser_log.append(localize_text(str, self.language))
         # self.textBrowser_log.moveCursor(self.textBrowser_log.textCursor().End)
 
     def closeEvent(self, event):
+        if self.plan_running:
+            self.finish_collection(send_stop=True)
+        if self.gain_panel.active:
+            self.gain_panel.stop()
         self.save_gui_config(
             participant_id=self.lineEdit_participant_id.text().strip(),
             session_id=self.lineEdit_session_id.text().strip(),
@@ -2703,7 +3112,10 @@ class DataGraphicalWindow(QMainWindow, Ui_MainWindow):
             target_mac=self.lineEdit_target_mac.text().strip().lower(),
             data_root=self._data_root_config_value(),
         )
-        self.timer_boot_command.stop()
+        for timer in self.findChildren(QTimer):
+            timer.stop()
+        if hasattr(self, 'localization_filter'):
+            QApplication.instance().removeEventFilter(self.localization_filter)
         self.serial_controller.stop()
         event.accept()
 
@@ -2840,6 +3252,8 @@ class DataHandleThread(QThread):
                     csi_data_handle(self, pd.Series(row))
             elif series['type'] == 'LINK_STATUS':
                 self.signal_log_msg.emit('__LINK__:' + series['data'])
+            elif series['type'] == 'GAIN_UPDATE':
+                self.signal_log_msg.emit('__GAIN__:' + series['data'])
             elif series['type'] == 'COLLECTION_REJECTED':
                 self.signal_log_msg.emit('__REJECTED__:' + series['data'])
             elif series['type'] == 'QUALITY_RESULT':
@@ -2902,6 +3316,8 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                 continue
             if isinstance(command, dict) and command.get('type') == 'update_physics_capture':
                 continue
+            if isinstance(command, dict) and command.get('type') == 'capture_context':
+                continue
             queue_read.put(pd.Series(
                 index=['type', 'tag', 'timestamp', 'data'],
                 data=['LOG_DATA', 'W', '离线', f'未连接 ESP32，已忽略命令：{command}']
@@ -2933,6 +3349,7 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
     last_flush = time.monotonic()
     pending_notices = []
     pending_capture = None
+    pending_protocol_context = {}
 
     def notify_capture(series):
         pending_notices.append(series)
@@ -2942,6 +3359,7 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
     if experiment_config:
         try:
             experiment_config = acquisition_defaults(experiment_config)
+            experiment_config.update(collector_identity_metadata())
             experiment_config['date'] = datetime.now().strftime('%Y-%m-%d')
             session_data_root = dated_collection_root(experiment_config)
             ledger = ExperimentLedger(session_data_root, experiment_config)
@@ -2977,6 +3395,22 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
         data_valid_list.at[i, 'file_writer'] = writer
 
     log_data_writer = open(log_folder / 'log_data.txt', 'w+', encoding='utf-8')
+    events_path = log_folder / 'capture_events.jsonl'
+    trial_raw_fd = None
+    serial_log = open(log_folder / 'serial_stream.redacted.log', 'w', encoding='utf-8')
+
+    def record_event(event_type, **payload):
+        event = {
+            'event': str(event_type),
+            'timestamp_utc': datetime.now().astimezone().isoformat(timespec='milliseconds'),
+            **payload,
+        }
+        with events_path.open('a', encoding='utf-8') as handle:
+            handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + '\n')
+        if ledger is not None and ledger.active is not None:
+            with ledger.active.csv_path.with_suffix('.events.jsonl').open('a', encoding='utf-8') as handle:
+                handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + '\n')
+        return event
     command_count = 0
     raw_line_count = 0
     csi_line_count = 0
@@ -2990,8 +3424,12 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
     current_collect_duration_ms = None
 
     def close_target_recording(status='complete'):
-        nonlocal csi_target_data_file_fd, taget_data_writer, pending_capture
-        pending_capture = None
+        nonlocal csi_target_data_file_fd, taget_data_writer, pending_capture, trial_raw_fd
+        if trial_raw_fd is not None:
+            trial_raw_fd.flush()
+            os.fsync(trial_raw_fd.fileno())
+            trial_raw_fd.close()
+            trial_raw_fd = None
         if csi_target_data_file_fd is not None:
             csi_target_data_file_fd.flush()
             os.fsync(csi_target_data_file_fd.fileno())
@@ -2999,10 +3437,20 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
             csi_target_data_file_fd = None
             taget_data_writer = None
         if ledger is not None and ledger.active is not None:
+            if ledger.active.protocol_context.get('operator_pause'):
+                status = 'aborted'
+            ledger.active.protocol_context['actual_stop_ms'] = int(time.time() * 1000)
+            record_event('trial_finished', status=status,
+                         trial_id=ledger.active.trial_id,
+                         planned_trial_index=ledger.active.protocol_context.get('planned_trial_index', ''),
+                         quality_pending=True)
             result = ledger.finish(status=status)
             if result:
+                record_event('trial_quality', recording_id=result['recording_id'],
+                             quality_flag=result['quality_flag'], status=result['status'])
                 print(f"recording finalized: {result['recording_id']}, frames={result['frame_count']}, gaps={result['sequence_gap_count']}")
                 notify_capture(pd.Series({'type': 'QUALITY_RESULT', 'data': json.dumps(result)}))
+            pending_capture = None
 
     resources_closed = False
 
@@ -3012,6 +3460,8 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
         if resources_closed:
             return
         resources_closed = True
+        if gain_recorder is not None:
+            gain_recorder.stop('serial_closed')
         close_target_recording(status=recording_status)
         for fd in data_valid_list['file_fd']:
             if fd is not None and not fd.closed:
@@ -3020,14 +3470,20 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
         if not log_data_writer.closed:
             log_data_writer.flush()
             log_data_writer.close()
+        serial_log.flush()
+        serial_log.close()
         if set.is_open:
             set.close()
 
+    gain_recorder = None
+    gain_recorder = GainRecorder(lambda cmd: set.write((cmd + '\r\n').encode('utf-8')),
+        lambda value: notify_capture(pd.Series({'type': 'GAIN_UPDATE', 'data': json.dumps(value)})))
     set.write('restart\r\n'.encode('utf-8'))
     time.sleep(0.01)
 
     while True:
         now = time.monotonic()
+        gain_recorder.tick()
         while pending_notices and offer_preview(queue_read, pending_notices[0]):
             pending_notices.pop(0)
         if pending_capture and now > pending_capture['deadline'] and ledger and ledger.active is None:
@@ -3037,7 +3493,11 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
             failed_path.write_text(','.join(CSI_DATA_COLUMNS_NAMES) + '\n', encoding='utf-8')
             ledger.config.update(connected_ap_bssid=connection.bssid, connected_ap_ssid=connection.ssid, raw_stream_path=str((log_folder / 'csi_data.csv').resolve()))
             try:
-                ledger.begin(failed_path, missed['action'], 'no-frames', missed['duration'])
+                failed_context = dict(missed.get('protocol_context') or {})
+                failed_context.setdefault('planned_label', missed['action'])
+                failed_context['actual_start_ms'] = int(time.time() * 1000)
+                ledger.begin(failed_path, missed['action'], 'no-frames', missed['duration'],
+                             protocol_context=failed_context)
                 ledger.active.acquisition_errors.add('no_frames_received_after_start')
                 close_target_recording(status='incomplete')
             except RuntimeError as exc:
@@ -3050,6 +3510,9 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
             if csi_target_data_file_fd is not None:
                 csi_target_data_file_fd.flush()
             log_data_writer.flush()
+            serial_log.flush()
+            if trial_raw_fd is not None:
+                trial_raw_fd.flush()
             last_flush = now
         if preview_batch and now - last_preview >= 0.1:
             if not offer_preview(queue_read, pd.Series({'type': 'CSI_BATCH', 'data': preview_batch})):
@@ -3070,7 +3533,39 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
 
         if command is not None:
 
+            if isinstance(command, dict) and command.get('type') in ('gain_start', 'gain_stop'):
+                try:
+                    if command['type'] == 'gain_stop':
+                        gain_recorder.stop()
+                    elif pending_capture or (ledger is not None and ledger.active is not None):
+                        raise ValueError('动作采集中，不能启动增益实验')
+                    else:
+                        cfg = command['config']
+                        check = acquisition_defaults(dict(experiment_config or {}))
+                        check.update(target_mac=cfg.get('target_mac', ''), acquisition_gate_enabled=True)
+                        error = preflight_error(check, connection.snapshot())
+                        if error:
+                            raise ValueError(error)
+                        cfg['collector_identity'] = collector_identity_metadata()
+                        cfg['device_info'] = latest_device_info
+                        cfg['initial_link'] = connection.snapshot()
+                        gain_recorder.start(Path(data_root), cfg)
+                except (ValueError, OSError) as exc:
+                    notify_capture(pd.Series({'type': 'GAIN_UPDATE', 'data': json.dumps(dict(active=gain_recorder.active, error=str(exc)))}))
+                continue
+
+            if gain_recorder.active and command != 'exit':
+                # Only the gain engine may change the radio during this protocol.
+                continue
+
             if command == 'exit':
+                if pending_capture and ledger and ledger.active is None:
+                    missed = pending_capture
+                    pending_capture = None
+                    path = session_data_root / ('cancelled_' + datetime.now().strftime('%H-%M-%S-%f') + '.csv')
+                    path.write_text(','.join(CSI_DATA_COLUMNS_NAMES) + '\n', encoding='utf-8')
+                    ledger.begin(path, missed['action'], 'cancelled', missed['duration'],
+                                 protocol_context=missed.get('protocol_context'))
                 close_serial_resources(recording_status='aborted')
                 return
 
@@ -3104,6 +3599,27 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                 active_room_id = room_id
                 active_receiver_id = str(updated_config.get('receiver_id', '')).strip()
                 print(f"研究采集已切换：会话={updated_config.get('session_id', '')}，目录={updated_root}")
+                continue
+
+            if isinstance(command, dict) and command.get('type') == 'capture_context':
+                context = dict(command.get('context') or {})
+                if context.get('operator_pause') and ledger is not None and ledger.active is not None:
+                    ledger.active.protocol_context.update(context)
+                    ledger.active.acquisition_errors.add('operator_stopped_plan')
+                    record_event('trial_context_updated', **context)
+                elif context.get('operator_pause') and pending_capture:
+                    pending_capture['protocol_context'].update(context)
+                    record_event('pending_trial_cancelled', **context)
+                else:
+                    pending_protocol_context.update(context)
+                    record_event('trial_context_received', **context)
+                continue
+
+            if isinstance(command, dict) and command.get('type') == 'capture_event':
+                record_event(str(command.get('event', 'operator_event')),
+                             host_unix_ms=command.get('host_unix_ms'),
+                             host_monotonic_ns=command.get('host_monotonic_ns'),
+                             planned_trial_index=command.get('planned_trial_index'))
                 continue
 
             if isinstance(command, dict) and command.get('type') == 'update_collection_metadata':
@@ -3191,11 +3707,21 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                 print(f'物理 CSI 配置已更新：complex={enabled}, role={role}')
                 continue
 
+            if not isinstance(command, str):
+                record_event('unsupported_command', command_type=type(command).__name__)
+                continue
+
             collect_match = re.search(r'--collect_duration\s+(\d+)', command)
             if collect_match and ledger is None:
                 notify_capture(pd.Series({'type': 'COLLECTION_REJECTED', 'data': '没有有效实验配置，请重新加载或新建 session。'}))
                 continue
             if collect_match and ledger is not None:
+                gs = gain_recorder.status
+                age = time.monotonic() - getattr(gain_recorder, 'status_received', 0)
+                if ledger.config.get('acquisition_gate_enabled', True) and not automatic_gain_ready(gs, age):
+                    set.write(b'gain auto\r\n' if gs.get('forced') or gs.get('driver_status') == 2 else b'gain status\r\n')
+                    notify_capture(pd.Series({'type': 'COLLECTION_REJECTED', 'data': '自动增益状态未核验，请读取增益状态后重试。'}))
+                    continue
                 error = preflight_error(ledger.config, connection.snapshot())
                 if error:
                     notify_capture(pd.Series({'type': 'COLLECTION_REJECTED', 'data': error}))
@@ -3216,12 +3742,17 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                         'action': action,
                         'duration': current_collect_duration_ms,
                         'deadline': time.monotonic() + current_collect_duration_ms / 1000 + 2,
+                        'protocol_context': dict(pending_protocol_context),
                     }
+                    pending_protocol_context = {}
+                    record_event('trial_command_started', action=action,
+                                 duration_ms=current_collect_duration_ms,
+                                 **pending_capture['protocol_context'])
 
             command = command + '\r\n'
             set.write(command.encode('utf-8'))
             command_count += 1
-            safe_command = re.sub(r'(--password\s+)(?:"[^"]*"|\S+)', r'\1[redacted]', command)
+            safe_command = redact_console_password(command)
             print(f'{datetime.now()}, serial write: {safe_command}')
             continue
 
@@ -3243,6 +3774,11 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                 strings = raw_bytes.decode('utf-8').strip()
             except UnicodeDecodeError:
                 strings = raw_bytes.decode('utf-8', errors='replace').strip()
+            safe_line = redact_console_password(strings)
+            gain_recorder.ingest(safe_line)
+            serial_log.write(safe_line + '\n')
+            if trial_raw_fd is not None:
+                trial_raw_fd.write(safe_line + '\n')
         except Exception as e:
             data_series = pd.Series(index=['type', 'data'],
                                     data=['FAIL_EVENT', f'Failed to read serial: {e}'])
@@ -3345,6 +3881,7 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                             break
 
                         data_series['data'] = csi_raw_data
+                        gain_recorder.packet(data_series.to_dict())
                         connection.note_csi(data_series.to_dict())
 
                         if data_series['taget'] != 'unknown':
@@ -3384,8 +3921,17 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                                         error = preflight_error(ledger.config, connection.snapshot())
                                         if error:
                                             raise RuntimeError(error)
+                                        context = dict(pending_capture.get('protocol_context', {}) if pending_capture else {})
+                                        context.setdefault('planned_label', action_label)
+                                        context.setdefault('planned_trial_index', '')
+                                        context['actual_start_ms'] = int(time.time() * 1000)
+                                        context['first_frame_host_monotonic_ns'] = host_received_ns
                                         ledger.begin(csi_target_data_file_name, action_label,
-                                                     str(data_series['taget_seq']), current_collect_duration_ms)
+                                                     str(data_series['taget_seq']), current_collect_duration_ms,
+                                                     protocol_context=context)
+                                        trial_raw_fd = open(csi_target_data_file_name.with_suffix('.serial.log'), 'w', encoding='utf-8')
+                                        trial_raw_fd.write(safe_line + '\n')
+                                        record_event('trial_recording_started', action=action_label, **context)
                                         pending_capture = None
                                     except Exception as exc:
                                         csi_target_data_file_fd.close()
@@ -3436,7 +3982,7 @@ def serial_handle(queue_read, queue_write, port, experiment_config=None, data_ro
                     and connection.bssid != ledger.config.get('target_mac')):
                 ledger.active.acquisition_errors.add('connected_ap_changed_or_disconnected')
             strings = re.sub(r'\x1b\[[0-9;]*m', '', strings)
-            strings = re.sub(r'(--password\s+)(?:"[^"]*"|\S+)', r'\1[redacted]', strings)
+            strings = redact_console_password(strings)
             log_data_writer.writelines(strings + '\n')
 
             log = re.match(r'.*([DIWE]) \((\d+)\) (.*)', strings, re.I)

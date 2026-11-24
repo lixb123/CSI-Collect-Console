@@ -44,6 +44,7 @@
 #include "esp_radar.h"
 #include "csi_commands.h"
 #include "research_protocol.h"
+#include "gain_control.h"
 
 extern esp_ping_handle_t g_ping_handle;
 static led_strip_handle_t led_strip;
@@ -211,6 +212,7 @@ void wifi_csi_raw_cb(void *ctx, const wifi_csi_filtered_info_t *info)
     }
 #endif
     g_csi_received_count++;
+    gain_control_observe(info->rx_ctrl_info.agc_gain, info->rx_ctrl_info.fft_gain);
 #if !CONFIG_RESEARCH_RX_ESPNOW_MODE
     /* Count every filtered CSI callback observed while the Null Data trigger
      * is active. ESP32-S3 does not expose a reliable per-TX ACK identifier,
@@ -259,6 +261,11 @@ void wifi_csi_raw_cb(void *ctx, const wifi_csi_filtered_info_t *info)
         return;
     }
     *q_data = *info;
+    /* The filtered object and its raw driver buffer are owned by esp-radar
+     * and become invalid after the callback. The queued copy only owns
+     * valid_data, so never retain asynchronous pointers into the driver. */
+    q_data->info = NULL;
+    q_data->raw_data = NULL;
     memcpy(q_data->valid_data, info->valid_data, info->valid_len);
 
     if (!g_csi_info_queue || xQueueSend(g_csi_info_queue, &q_data, 0) == pdFALSE) {
@@ -597,8 +604,9 @@ void cmd_register_radar(void)
 
 static void csi_data_print_task(void *arg)
 {
+#define CSI_PRINT_BUFFER_SIZE (16 * 1024)
     wifi_csi_filtered_info_t *info = NULL;
-    char *buffer = malloc(8 * 1024);
+    char *buffer = malloc(CSI_PRINT_BUFFER_SIZE);
     static uint32_t count = 0;
 
     while (xQueueReceive(g_csi_info_queue, &info, portMAX_DELAY)) {
@@ -613,7 +621,7 @@ static void csi_data_print_task(void *arg)
 
         if (!count) {
             ESP_LOGI(TAG, "================ CSI RECV ================");
-            len += sprintf(buffer + len, "type,sequence,timestamp,taget_seq,target,mac,rssi,rate,sig_mode,mcs,bandwidth,smoothing,not_sounding,aggregation,stbc,fec_coding,sgi,noise_floor,ampdu_cnt,channel,secondary_channel,local_timestamp,ant,sig_len,rx_state,agc_gain,fft_gain,rx_seq,len,first_word,data\n");
+            len += sprintf(buffer + len, "type,sequence,timestamp,taget_seq,target,mac,rssi,rate,sig_mode,mcs,bandwidth,smoothing,not_sounding,aggregation,stbc,fec_coding,sgi,noise_floor,ampdu_cnt,channel,secondary_channel,local_timestamp,ant,sig_len,rx_state,agc_gain,fft_gain,rx_seq,len,first_word_invalid,data\n");
         }
         uint16_t valid_len = info->valid_len;
         if (!strcasecmp(g_console_input_config.csi_output_type, "LLTF")) {
@@ -637,15 +645,23 @@ static void csi_data_print_task(void *arg)
         len += sprintf(buffer + len, "CSI_DATA,%d,%u,%u,%s," MACSTR ",%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%u,%d,%d,",
                        count++, esp_log_timestamp(), g_console_input_config.collect_number, g_console_input_config.collect_taget,
                        MAC2STR(info->mac), rx_ctrl->rssi, rx_ctrl->rate, rx_ctrl->signal_mode,
-                       rx_ctrl->mcs, rx_ctrl->cwb, 0, 0,
-                       0, rx_ctrl->stbc, 0, 0,
-                       rx_ctrl->noise_floor, 0, rx_ctrl->channel, rx_ctrl->secondary_channel,
-                       rx_ctrl->timestamp, 0, 0, 0, rx_ctrl->agc_gain, rx_ctrl->fft_gain,
-                       info->rx_seq, info->valid_len, 0);
+                       rx_ctrl->mcs, rx_ctrl->cwb, info->smoothing, info->not_sounding,
+                       info->aggregation, rx_ctrl->stbc, info->fec_coding, info->sgi,
+                       rx_ctrl->noise_floor, info->ampdu_cnt, rx_ctrl->channel, rx_ctrl->secondary_channel,
+                       rx_ctrl->timestamp, info->ant, info->sig_len, info->rx_state,
+                       rx_ctrl->agc_gain, rx_ctrl->fft_gain,
+                       info->rx_seq, info->valid_len, info->first_word_invalid);
 
         if (!strcasecmp(g_console_input_config.csi_output_format, "base64")) {
             size_t size = 0;
-            mbedtls_base64_encode((uint8_t *)buffer + len, sizeof(buffer) - len, &size, (uint8_t *)info->valid_data, info->valid_len);
+            if (mbedtls_base64_encode((uint8_t *)buffer + len,
+                                      CSI_PRINT_BUFFER_SIZE - len, &size,
+                                      (uint8_t *)info->valid_data,
+                                      info->valid_len) != 0) {
+                ESP_LOGE(TAG, "CSI base64 output buffer is too small (len=%u)", info->valid_len);
+                free(info);
+                continue;
+            }
             len += size;
             len += sprintf(buffer + len, "\n");
         } else {
@@ -1062,6 +1078,7 @@ void app_main(void)
     cmd_register_wifi_config();
     cmd_register_wifi_scan();
     cmd_register_radar();
+    gain_control_register();
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
 
     /**

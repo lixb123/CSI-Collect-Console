@@ -195,6 +195,16 @@ typedef struct {
     esp_radar_rx_ctrl_info_t rx_ctrl_info;      /**< Received packet radio metadata header of the CSI data */
     uint32_t seq_id;                            /**< Auto-increment sequence ID for frame-level tracking */
     uint16_t rx_seq;                            /**< Wi-Fi driver's received-packet sequence number */
+    uint8_t smoothing;                          /**< Driver RX control: channel estimate smoothing */
+    uint8_t not_sounding;                       /**< Driver RX control: PPDU is not sounding */
+    uint8_t aggregation;                        /**< Driver RX control: MPDU/AMPDU */
+    uint8_t fec_coding;                         /**< Driver RX control: FEC coding flag */
+    uint8_t sgi;                                /**< Driver RX control: short guard interval */
+    uint8_t ampdu_cnt;                          /**< Driver RX control: AMPDU subframe count */
+    uint8_t ant;                                /**< Driver RX control: antenna index */
+    uint16_t sig_len;                            /**< Driver RX control: received packet length */
+    uint8_t rx_state;                            /**< Driver RX control: 0 means no RX error */
+    uint8_t first_word_invalid;                  /**< Driver CSI flag for first four bytes */
     uint8_t mac[6];                             /**< Source MAC address of the CSI data */
     uint8_t dmac[6];                           /**< Destination MAC address of the CSI data */
     float rx_gain_compensation;                 /**< RX gain compensation */

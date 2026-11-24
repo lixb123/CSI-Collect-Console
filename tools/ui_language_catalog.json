@@ -1,0 +1,1718 @@
+[
+  [
+    "60 秒静态人员基线",
+    "60 s static-person baseline"
+  ],
+  [
+    "60 秒空房参考（无人环境）",
+    "60 s empty-room reference"
+  ],
+  [
+    "ESP CSI 采集工具",
+    "ESP CSI Collection Tool"
+  ],
+  [
+    "正在扫描…",
+    "Scanning…"
+  ],
+  [
+    "扫描中…",
+    "Scanning…"
+  ],
+  [
+    "采集计划",
+    "Capture plan"
+  ],
+  [
+    "生成顺序表",
+    "Generate plan"
+  ],
+  [
+    "开始计划采集",
+    "Start plan"
+  ],
+  [
+    "停止",
+    "Stop"
+  ],
+  [
+    "停止计划采集",
+    "Stop plan"
+  ],
+  [
+    "目标 MAC 已设为已连接 AP：{0}",
+    "Target MAC set to associated AP: {0}"
+  ],
+  [
+    "新建实验 session",
+    "New experiment session"
+  ],
+  [
+    "sender_id（可选）",
+    "sender_id (optional)"
+  ],
+  [
+    "目标发送 MAC",
+    "Target source MAC"
+  ],
+  [
+    "收发距离（米）",
+    "Tx/Rx distance (m)"
+  ],
+  [
+    "加载实验配置",
+    "Load experiment config"
+  ],
+  [
+    "保存实验配置",
+    "Save experiment config"
+  ],
+  [
+    "实验配置已保存：{0}",
+    "Experiment config saved: {0}"
+  ],
+  [
+    "选择输出根目录",
+    "Choose data root"
+  ],
+  [
+    "界面语言",
+    "Language"
+  ],
+  [
+    "显示内容：",
+    "Display:"
+  ],
+  [
+    "原始数据",
+    "Raw data"
+  ],
+  [
+    "雷达模型",
+    "Radar model"
+  ],
+  [
+    "设备命令",
+    "Device commands"
+  ],
+  [
+    "Wi-Fi 接入点（路由器 / ESP32 SoftAP）",
+    "Wi-Fi access point (router / ESP32 SoftAP)"
+  ],
+  [
+    "密码",
+    "Password"
+  ],
+  [
+    "扫描 Wi-Fi",
+    "Scan Wi-Fi"
+  ],
+  [
+    "触发方式",
+    "Trigger"
+  ],
+  [
+    "自动连接",
+    "Auto connect"
+  ],
+  [
+    "记住密码",
+    "Remember password"
+  ],
+  [
+    "自定义命令",
+    "Custom command"
+  ],
+  [
+    "运行日志",
+    "Runtime log"
+  ],
+  [
+    "接收信息",
+    "Receiver information"
+  ],
+  [
+    "环境校准",
+    "Environment calibration"
+  ],
+  [
+    "延迟",
+    "Delay"
+  ],
+  [
+    "持续时间",
+    "Duration"
+  ],
+  [
+    "追加校准",
+    "Append calibration"
+  ],
+  [
+    "状态预测",
+    "Status prediction"
+  ],
+  [
+    "有人灵敏度",
+    "Occupancy sensitivity"
+  ],
+  [
+    "移动灵敏度",
+    "Movement sensitivity"
+  ],
+  [
+    "异常值数量",
+    "Outlier count"
+  ],
+  [
+    "显示数据表",
+    "Show data table"
+  ],
+  [
+    "应用配置",
+    "Apply"
+  ],
+  [
+    "统计信息",
+    "Statistics"
+  ],
+  [
+    "统计粒度",
+    "Granularity"
+  ],
+  [
+    "时间",
+    "Time"
+  ],
+  [
+    "自动更新",
+    "Auto update"
+  ],
+  [
+    "更新",
+    "Update"
+  ],
+  [
+    "采集",
+    "Collection"
+  ],
+  [
+    "人员标签（participant_id）",
+    "Participant label (participant_id)"
+  ],
+  [
+    "会话编号（session_id）",
+    "Session ID"
+  ],
+  [
+    "地点标签（room_id）",
+    "Location label (room_id)"
+  ],
+  [
+    "设备标签（receiver_id）",
+    "Device label (receiver_id)"
+  ],
+  [
+    "路由器标签（router_id）",
+    "Router label (router_id)"
+  ],
+  [
+    "发送端标签（sender_id）",
+    "Sender label (sender_id)"
+  ],
+  [
+    "已连接 AP",
+    "Connected AP"
+  ],
+  [
+    "实验配置",
+    "Experiment"
+  ],
+  [
+    "新建实验",
+    "New session"
+  ],
+  [
+    "加载配置",
+    "Load"
+  ],
+  [
+    "保存配置",
+    "Save"
+  ],
+  [
+    "CSI数据输出根目录",
+    "CSI data output root"
+  ],
+  [
+    "选择目录",
+    "Choose folder"
+  ],
+  [
+    "采集 60 秒人员站立静止基线",
+    "Record 60 s standing-person baseline"
+  ],
+  [
+    "采集 60 秒空房参考",
+    "Record 60 s empty room"
+  ],
+  [
+    "Tx_Rx_Dis（米）",
+    "Tx_Rx_Dis (m)"
+  ],
+  [
+    "物理 CSI",
+    "Physics CSI"
+  ],
+  [
+    "保存复数 I/Q",
+    "Save complex I/Q"
+  ],
+  [
+    "采集项目",
+    "Collection item"
+  ],
+  [
+    "每次等待",
+    "Wait before each trial"
+  ],
+  [
+    "采集时长",
+    "Collection duration"
+  ],
+  [
+    "采集次数",
+    "Number of trials"
+  ],
+  [
+    "例如 P001",
+    "e.g. P001"
+  ],
+  [
+    "例如 P001-R01-D01-S01",
+    "e.g. P001-R01-D01-S01"
+  ],
+  [
+    "例如 R01 / LAB-A",
+    "e.g. R01 / LAB-A"
+  ],
+  [
+    "例如 ESP32-RX-01",
+    "e.g. ESP32-RX-01"
+  ],
+  [
+    "例如 AP-01",
+    "e.g. AP-01"
+  ],
+  [
+    "例如 ESP32-TX-01（可选）",
+    "e.g. ESP32-TX-01 (optional)"
+  ],
+  [
+    "清空数据",
+    "Clear data"
+  ],
+  [
+    "发送",
+    "Send"
+  ],
+  [
+    "COM 端口",
+    "COM port"
+  ],
+  [
+    "刷新",
+    "Refresh"
+  ],
+  [
+    "重新扫描当前可用的 COM 串口。",
+    "Rescan available COM ports."
+  ],
+  [
+    "开始",
+    "Start"
+  ],
+  [
+    "空房参考（无人环境）",
+    "Empty-room reference (no person)"
+  ],
+  [
+    "请先连接串口",
+    "Connect the serial port first"
+  ],
+  [
+    "先生成顺序表；采集中不要退出程序或拔出串口。",
+    "Generate a plan first; do not exit or unplug the serial device during capture."
+  ],
+  [
+    "需要实验 session",
+    "Experiment session required"
+  ],
+  [
+    "请先建立实验 session。",
+    "Create an experiment session first."
+  ],
+  [
+    "链路模式不匹配",
+    "Link mode mismatch"
+  ],
+  [
+    "顺序计划主实验要求 router_ping。",
+    "The order plan requires router_ping."
+  ],
+  [
+    "采集条件未满足",
+    "Capture preflight failed"
+  ],
+  [
+    "尚未建立实验 session：请点击“新建实验”或“加载配置”。",
+    "No experiment session is active: select New session or Load."
+  ],
+  [
+    "空房参考：未采集（请先建立实验 session）",
+    "Empty-room reference: not recorded (create a session first)."
+  ],
+  [
+    "人员站立静止基线通过：{0}",
+    "Standing-person baseline ready: {0}"
+  ],
+  [
+    "正式动作前需完成人员站立静止基线 {0} 秒（{1}）",
+    "A {0} s standing-person baseline is required before activities ({1})."
+  ],
+  [
+    "空房参考通过：{0}",
+    "Empty-room reference ready: {0}"
+  ],
+  [
+    "空房参考：未通过（{0}）",
+    "Empty-room reference: not ready ({0})"
+  ],
+  [
+    "没有可用 MAC",
+    "No MAC available"
+  ],
+  [
+    "尚未核验已连接 AP，请先连接 Wi-Fi。",
+    "Connect Wi-Fi to verify the associated AP first."
+  ],
+  [
+    "实验 session 未建立",
+    "No experiment session"
+  ],
+  [
+    "请先点击“新建实验”或“加载配置”，再采集人员站立静止基线。",
+    "Select New session or Load before recording the standing-person baseline."
+  ],
+  [
+    "请先点击“新建实验”或“加载配置”，再采集空房参考。",
+    "Select New session or Load before recording the empty-room reference."
+  ],
+  [
+    "已连接：{0}",
+    "Connected: {0}"
+  ],
+  [
+    "断开",
+    "Disconnect"
+  ],
+  [
+    "连接",
+    "Connect"
+  ],
+  [
+    "串口缺失",
+    "Serial port missing"
+  ],
+  [
+    "请选择或输入 ESP32 的 COM 端口。",
+    "Select or enter the ESP32 COM port."
+  ],
+  [
+    "连接失败",
+    "Connection failed"
+  ],
+  [
+    "采集进行中",
+    "Capture in progress"
+  ],
+  [
+    "请先停止当前 trial，再切换实验配置。",
+    "Stop the current trial before changing the experiment config."
+  ],
+  [
+    "配置不完整",
+    "Incomplete config"
+  ],
+  [
+    "以下字段不能为空：{0}",
+    "Required fields are empty: {0}"
+  ],
+  [
+    "新 session 已创建：{0}；配置：{1}",
+    "New session created: {0}; config: {1}"
+  ],
+  [
+    "请先停止当前 trial，再切换输出目录。",
+    "Stop the current trial before changing the output root."
+  ],
+  [
+    "扫描后选择 Wi-Fi",
+    "Scan and select Wi-Fi"
+  ],
+  [
+    "未验证",
+    "Not verified"
+  ],
+  [
+    "全程保持站立静止",
+    "REMAIN STANDING STILL"
+  ],
+  [
+    "Wi-Fi 密码正确，已获取 IP",
+    "Wi-Fi password accepted, IP acquired"
+  ],
+  [
+    "Wi-Fi 密码正确，已获取 IP 地址",
+    "Wi-Fi password accepted, IP address acquired"
+  ],
+  [
+    "；Null发送={0}，发送失败={1}，响应候选={2}",
+    "; Null TX={0}, TX errors={1}, response candidates={2}"
+  ],
+  [
+    "采集计划错误",
+    "Capture plan error"
+  ],
+  [
+    "静态基线未完成",
+    "Static baseline missing"
+  ],
+  [
+    "未连接",
+    "Disconnected"
+  ],
+  [
+    "配置错误",
+    "Config error"
+  ],
+  [
+    "配置加载失败",
+    "Config load failed"
+  ],
+  [
+    "未连接（自动连接已关闭）",
+    "Disconnected (auto connect off)"
+  ],
+  [
+    "保持起始姿态",
+    "HOLD STARTING POSTURE"
+  ],
+  [
+    "请先点击“新建实验”或“加载配置”，再开始正式采集。",
+    "Create or load an experiment session before formal collection."
+  ],
+  [
+    "Wi-Fi 未连接，CSI 已停止",
+    "Wi-Fi disconnected, CSI stopped"
+  ],
+  [
+    "连接失败：密码错误或网络不可用",
+    "Connection failed: wrong password or network unavailable"
+  ],
+  [
+    "执行动作",
+    "PERFORM ACTION"
+  ],
+  [
+    "保持结束姿态",
+    "HOLD ENDING POSTURE"
+  ],
+  [
+    "请先点击“采集 60 秒人员站立静止基线”。当前状态：{0}",
+    "Record the 60 s standing-person baseline first. Current status: {0}"
+  ],
+  [
+    "CSI 已接收：{0} 帧",
+    "CSI received: {0} frames"
+  ],
+  [
+    "Wi-Fi 已连接，但当前没有 CSI 帧；请检查触发流量/AP 信道",
+    "Wi-Fi connected, but no CSI frames; check trigger traffic/AP channel"
+  ],
+  [
+    "例如 30:-8,31:-8；先读取自然基线",
+    "e.g. 30:-8,31:-8; read the natural baseline first"
+  ],
+  [
+    "无人走动；设备、天线与发射配置固定",
+    "No movement; devices, antennas and TX settings remain fixed"
+  ],
+  [
+    "强制",
+    "Forced"
+  ],
+  [
+    "自动",
+    "Automatic"
+  ],
+  [
+    "尚未读取增益状态。码值不是 dB；手动强制增益 60 秒后自动恢复。",
+    "Gain status has not been read. Codes are not dB; manual gain expires after 60 s."
+  ],
+  [
+    "增益：{0}；请求 AGC/FFT={1}/{2}；实际={3}/{4}；连续匹配={5}；状态年龄={6} 毫秒。",
+    "Gain: {0}; requested AGC/FFT={1}/{2}; actual={3}/{4}; consecutive matches={5}; age={6} ms."
+  ],
+  [
+    "公共采集配置",
+    "Common capture settings"
+  ],
+  [
+    "会话参考与链路检查",
+    "Session references and link checks"
+  ],
+  [
+    "原始数据与接收日志",
+    "Raw data and receiver log"
+  ],
+  [
+    "串口连接",
+    "Serial connection"
+  ],
+  [
+    "子载波幅度",
+    "Subcarrier magnitude"
+  ],
+  [
+    "波形滤波",
+    "Waveform filtering"
+  ],
+  [
+    "中文",
+    "Chinese"
+  ],
+  [
+    "英文",
+    "English"
+  ],
+  [
+    "跨人员、房间和日期的动作记录：每个真实会话使用独立编号；保存原始复数 CSI 和参考段。选择动作、等待、时长和次数后开始采集。",
+    "Record actions across participants, rooms and dates with a unique ID per actual session. Preserve complex CSI and reference segments. Select the action, delay, duration and repeats before capture."
+  ],
+  [
+    "静止、坐下、站起三类：比较 A 类别分块、B 约束随机、C 共同随机测试。保持自动增益，逐段等待保存确认。",
+    "Three actions: static, sit down and stand up. Compare A blocked, B constrained random and C common random test. Keep automatic gain and wait for each segment to be saved."
+  ],
+  [
+    " 秒",
+    " s"
+  ],
+  [
+    " 米",
+    " m"
+  ],
+  [
+    "收发距离",
+    "Tx–Rx distance"
+  ],
+  [
+    "ESP-NOW：10/50/100 毫秒发包间隔 × 64/128 字节负载，逐轮随机排列。计划只生成发射端命令，不会发送到接收板。外部电流记录与每段会话分别对应；Router Ping 不能替代负载控制实验。",
+    "ESP-NOW: 10/50/100 ms intervals × 64/128-byte payloads, randomized within each round. This page generates TX commands; it does not send them to the receiver. Attach an external current trace to each session. Router Ping cannot replace the payload experiment."
+  ],
+  [
+    "生成随机发包与能耗记录计划",
+    "Generate packet and energy schedule"
+  ],
+  [
+    "打开独立发射端与功率采集工具",
+    "Open transmitter and power-capture tools"
+  ],
+  [
+    "会话编号缺失",
+    "Session ID required"
+  ],
+  [
+    "请先填写会话编号，只使用英文字母、数字、短横线或下划线。",
+    "Enter a session ID using ASCII letters, digits, hyphens or underscores."
+  ],
+  [
+    "计划已保存",
+    "Plan saved"
+  ],
+  [
+    "工具目录不存在",
+    "Tools folder missing"
+  ],
+  [
+    "请配置或安装 paper03 的独立发射与功率采集工具。",
+    "Install the separate paper03 transmitter and power-capture tools."
+  ],
+  [
+    "已生成 {0} 段；目录：{1}",
+    "{0} blocks saved to: {1}"
+  ],
+  [
+    "先填写公共会话编号，再生成每段独立编号的计划。",
+    "Enter the common session ID, then generate a plan with a unique ID per block."
+  ],
+  [
+    "计划保存失败",
+    "Could not save plan"
+  ],
+  [
+    "自动增益核验",
+    "Automatic gain verification"
+  ],
+  [
+    "已请求恢复自动增益。请读取状态，确认后续包已到达，再开始动作/参考采集。旧固件不支持增益状态命令，需升级。",
+    "Automatic gain has been requested. Read the status and confirm fresh packets before action/reference capture. Older firmware must be upgraded to support gain status."
+  ],
+  [
+    "目标 MAC 格式错误",
+    "Invalid target MAC"
+  ],
+  [
+    "采集标签缺失",
+    "Capture labels missing"
+  ],
+  [
+    "请填写人员、session、地点、接收设备、路由器标签和目标发送 MAC 后再开始采集。",
+    "Enter participant, session, location, receiver, router and target MAC before capture."
+  ],
+  [
+    "距离未设置",
+    "Distance required"
+  ],
+  [
+    "请输入发射端与接收端之间的直线距离，必须大于 0 米。",
+    "Enter a positive straight-line distance in metres between transmitter and receiver."
+  ],
+  [
+    "采集标签格式错误",
+    "Invalid capture label"
+  ],
+  [
+    "人员、地点和设备标签只能包含英文字母、数字、'.'、'_'、'-'，最长 64 个字符。",
+    "Participant, location and device labels may contain ASCII letters, digits, '.', '_' and '-'; maximum 64 characters."
+  ],
+  [
+    "session 已改变",
+    "Session changed"
+  ],
+  [
+    "请用“新建实验”建立新的 session，不要在当前 session 中途改编号。",
+    "Use New session to create a new session; do not change the ID during the current session."
+  ],
+  [
+    "采集标签冲突",
+    "Capture label conflict"
+  ],
+  [
+    "请更换 session_id 或恢复原标签。",
+    "The session already uses different participant/location labels:"
+  ],
+  [
+    "研究采集",
+    "Research capture"
+  ],
+  [
+    "若需在实验中修改 send_interval_ms 或 csi_output_type，请使用新的 session_id 重新采集。",
+    "Use a new session_id to change send_interval_ms or csi_output_type during an experiment."
+  ],
+  [
+    "采集参数错误",
+    "Invalid capture parameters"
+  ],
+  [
+    "请选择采集项目，并确认采集次数大于 0。",
+    "Select a capture item and set the number of trials above zero."
+  ],
+  [
+    "配置保存失败",
+    "Configuration save failed"
+  ],
+  [
+    "无法保存当前 session 配置：{0}",
+    "Could not save the current session configuration: {0}"
+  ],
+  [
+    "提示",
+    "Notice"
+  ],
+  [
+    "警告",
+    "Warning"
+  ],
+  [
+    "将删除 data 目录中的全部文件，是否继续？",
+    "Delete all files in the data directory and continue?"
+  ],
+  [
+    "环境校准期间必须确保房间内无人，是否继续？",
+    "Keep the room empty during calibration. Continue?"
+  ],
+  [
+    "采集已停止",
+    "Capture stopped"
+  ],
+  [
+    "采集",
+    "Capture"
+  ],
+  [
+    "复杂 CSI",
+    "Complex CSI"
+  ],
+  [
+    "实验配置",
+    "Experiment settings"
+  ],
+  [
+    "增益控制",
+    "Gain control"
+  ],
+  [
+    "请连接串口并先停止动作/参考采集。",
+    "Connect the serial port and stop action/reference capture first."
+  ],
+  [
+    "增益计划",
+    "Gain plan"
+  ],
+  [
+    "请确认静态环境和固定链路配置",
+    "Confirm the static environment and fixed link settings."
+  ],
+  [
+    "串口尚未连接",
+    "The serial port is not connected."
+  ],
+  [
+    "请先读取新版固件增益状态，再启动计划",
+    "Read the gain status from the updated firmware before starting the plan."
+  ],
+  [
+    "请填写并核验目标 MAC",
+    "Enter and verify the target MAC."
+  ],
+  [
+    "选择增益实验 csi_data.csv",
+    "Select the gain experiment csi_data.csv"
+  ],
+  [
+    "选择冻结模型",
+    "Select the frozen model"
+  ],
+  [
+    "同包评估完成",
+    "Same-packet evaluation complete"
+  ],
+  [
+    "评估失败",
+    "Evaluation failed"
+  ],
+  [
+    "需要 1–100 轮和至少一个测试状态",
+    "Use 1–100 rounds and at least one test state."
+  ],
+  [
+    "增益码范围 AGC 0–255 / FFT -128–127；0,0 专用于恢复自动；数值不是 dB",
+    "Gain-code ranges: AGC 0–255 / FFT -128–127; 0,0 is reserved for automatic gain; codes are not dB."
+  ],
+  [
+    "增益实验已经运行",
+    "A gain experiment is already running."
+  ],
+  [
+    "稳定等待 0–120 秒；采集 1–3600 秒",
+    "Settling must be 0–120 s and capture 1–3600 s."
+  ],
+  [
+    "必须确认固定链路并填写目标 MAC",
+    "Confirm fixed link settings and enter the target MAC."
+  ],
+  [
+    "请先读取新版固件增益状态并确认支持协议版本",
+    "Read the updated firmware gain status and verify the protocol version first."
+  ],
+  [
+    "请选择采集目录中的 csi_data.csv；raw_serial.jsonl 是审计日志，不能直接提供同包 CSI 数组",
+    "Select csi_data.csv in the capture directory. raw_serial.jsonl is an audit log and cannot supply the same-packet CSI array."
+  ],
+  [
+    "冻结模型缺少字段: {0}",
+    "Frozen model fields missing: {0}"
+  ],
+  [
+    "Null Data 尚未验证目标 AP 的 CSI 接收；正式采集请使用 Router Ping。",
+    "Null Data has not verified CSI reception from the target AP. Use Router Ping for formal capture."
+  ],
+  [
+    "尚未核验当前连接 AP；请连接 Wi-Fi 并等待连接信息与新遥测。",
+    "The connected AP has not been verified. Connect Wi-Fi and wait for connection details and fresh telemetry."
+  ],
+  [
+    "触发模式尚未稳定，请等待至少 3 秒后再开始。",
+    "The trigger mode is not stable. Wait at least 3 seconds before capture."
+  ],
+  [
+    "目标 AP 数据已间断，请等待恢复后再开始。",
+    "Target AP data has stopped. Wait for reception to resume."
+  ],
+  [
+    "接收端未启用 ESP-NOW 研究模式；请刷写 RESEARCH_RX_ESPNOW_MODE 固件。",
+    "The receiver is not in ESP-NOW research mode. Install RESEARCH_RX_ESPNOW_MODE firmware."
+  ],
+  [
+    "尚未收到 ESP-NOW 接收端遥测；请等待设备状态稳定。",
+    "No ESP-NOW receiver telemetry has arrived. Wait for a stable device state."
+  ],
+  [
+    "ESP-NOW 模式尚未稳定，请等待至少 3 秒。",
+    "ESP-NOW mode is not stable. Wait at least 3 seconds."
+  ],
+  [
+    "ESP-NOW 实验 ID 不匹配；请在发射端设置当前 session 的 transmitter_experiment_id。",
+    "The ESP-NOW experiment ID does not match. Set transmitter_experiment_id for the current session on the transmitter."
+  ],
+  [
+    "尚未收到协议校验通过的 ESP-NOW 数据。",
+    "No ESP-NOW packets have passed protocol validation."
+  ],
+  [
+    "ESP-NOW 目标数据已间断，请检查发射端、信道和目标 MAC。",
+    "Target ESP-NOW data has stopped. Check the transmitter, channel and target MAC."
+  ],
+  [
+    "目标 MAC 与已连接 AP 不一致；请使用已连接 AP：{0}",
+    "The target MAC does not match the connected AP. Use the connected AP: {0}"
+  ],
+  [
+    "目标 AP 有效帧率不足：{0} Hz；请检查触发流量。",
+    "The target AP frame rate is too low: {0} Hz. Check trigger traffic."
+  ],
+  [
+    "ESP-NOW 固件固定来源为 {0}；请核对目标 MAC。",
+    "ESP-NOW firmware uses the fixed source {0}. Check the target MAC."
+  ],
+  [
+    "ESP-NOW 目标帧率不足：{0} Hz。",
+    "The target ESP-NOW frame rate is too low: {0} Hz."
+  ],
+  [
+    "采集计划至少需要两个不同动作",
+    "A capture plan needs at least two different actions."
+  ],
+  [
+    "重复次数和组数必须在 1 到 100/50 之间",
+    "Repeats must be 1–100 and groups must be 1–50."
+  ],
+  [
+    "采集时长和休息时间超出范围",
+    "Capture duration or rest time is out of range."
+  ],
+  [
+    "不支持的采集顺序类型: {0}",
+    "Unsupported capture order: {0}"
+  ],
+  [
+    "plan_actions 必须恰好包含 static、sit down、stand up，可改变初始顺序",
+    "plan_actions must contain exactly static, sit down and stand up; their initial order may vary."
+  ],
+  [
+    "正在等待第 {0} 段落盘与质量确认…",
+    "Waiting for segment {0} to be saved and quality-checked…"
+  ],
+  [
+    "第 {0} 段保存确认超时，计划已停止。请检查文件后另建补采 session。",
+    "Segment {0} save confirmation timed out. The plan has stopped. Check the files and create a retake session."
+  ],
+  [
+    "本段质量未通过，计划已停止；保留原文件，另建补采 session 并登记原因。",
+    "This segment failed quality checks. The plan has stopped. Keep the files and document the reason in a new retake session."
+  ],
+  [
+    "计划全部完成并收到逐段保存确认。请检查质量清单并备份 data 与 log。",
+    "All planned segments have been saved and confirmed. Check the quality manifest and back up data and log."
+  ],
+  [
+    "同一动作建议至少重复 3 次，保持路线与设备位置不变。",
+    "Repeat each action at least 3 times with the same route and device placement."
+  ],
+  [
+    "每次动作前留出准备时间；改变模式后至少等待 3 秒。",
+    "Allow preparation before each action and wait at least 3 seconds after changing modes."
+  ],
+  [
+    "保持同一站位静止 60 秒；更换来源、模式或设备摆位后重新采集。",
+    "Remain still in the same position for 60 seconds. Repeat after changing source, mode or device placement."
+  ],
+  [
+    "确保房间内无人并保持环境不变，采集 60 秒空房参考。",
+    "Keep the room empty and unchanged for a 60-second reference capture."
+  ],
+  [
+    "仅平滑预览；原始 I/Q 存盘不受影响。",
+    "Smooth the preview only; saved raw I/Q remains unchanged."
+  ],
+  [
+    "研究采集模式下禁用清空功能，以保护会话清单和已完成记录。",
+    "Data clearing is disabled in research mode to protect session manifests and completed recordings."
+  ],
+  [
+    "人员标签 participant_id",
+    "Participant label participant_id"
+  ],
+  [
+    "地点标签 room_id",
+    "Location label room_id"
+  ],
+  [
+    "设备标签 receiver_id",
+    "Device label receiver_id"
+  ],
+  [
+    "会话标签 session_id",
+    "Session label session_id"
+  ],
+  [
+    "目标发送 MAC target_mac",
+    "Target source MAC target_mac"
+  ],
+  [
+    "路由器标签 router_id",
+    "Router label router_id"
+  ],
+  [
+    "发送端标签 sender_id",
+    "Sender label sender_id"
+  ],
+  [
+    "增益段开始",
+    "segment_start"
+  ],
+  [
+    "增益状态已核验",
+    "state_verified"
+  ],
+  [
+    "增益状态核验失败",
+    "state_failed"
+  ],
+  [
+    "增益状态已丢失",
+    "state_lost"
+  ],
+  [
+    "开始记录",
+    "capture_start"
+  ],
+  [
+    "记录结束",
+    "capture_end"
+  ],
+  [
+    "增益计划结束",
+    "run_end"
+  ],
+  [
+    "Wi-Fi 未连接",
+    "Wi-Fi disconnected"
+  ],
+  [
+    "ESP-NOW 目标：{0} Hz",
+    "ESP-NOW target: {0} Hz"
+  ],
+  [
+    "目标 AP：{0} Hz",
+    "Target AP: {0} Hz"
+  ],
+  [
+    "ESP-NOW CSI：{0} 帧；目标 {1} Hz",
+    "ESP-NOW CSI: {0} frames; target {1} Hz"
+  ],
+  [
+    "已核验 AP：{0} / {1}；预览仅显示该来源。",
+    "Verified AP: {0} / {1}; preview shows only this source."
+  ],
+  [
+    "采集质量：{0}；{1}；{2}",
+    "Capture quality: {0}; {1}; {2}"
+  ],
+  [
+    "请补采该段。",
+    "Please repeat this segment."
+  ],
+  [
+    "已保存。",
+    "Saved."
+  ],
+  [
+    "有效",
+    "valid"
+  ],
+  [
+    "无效",
+    "invalid"
+  ],
+  [
+    "通过",
+    "pass"
+  ],
+  [
+    "失败",
+    "fail"
+  ],
+  [
+    "未就绪",
+    "not_ready"
+  ],
+  [
+    "人数 / 静止",
+    "Occupancy / stillness"
+  ],
+  [
+    "人数 / 移动",
+    "Occupancy / movement"
+  ],
+  [
+    "无人 / 静止",
+    "Empty / still"
+  ],
+  [
+    "有人 / 移动",
+    "Occupied / moving"
+  ],
+  [
+    "非 HT（11bg）",
+    "Non-HT (11bg)"
+  ],
+  [
+    "无",
+    "None"
+  ],
+  [
+    "上方",
+    "Above"
+  ],
+  [
+    "下方",
+    "Below"
+  ],
+  [
+    "非 STBC",
+    "Non-STBC"
+  ],
+  [
+    "短 GI",
+    "Short GI"
+  ],
+  [
+    "长 GI",
+    "Long GI"
+  ],
+  [
+    "重复",
+    "Repeats"
+  ],
+  [
+    "每类次数",
+    "Repeats per action"
+  ],
+  [
+    "动作时长(s)",
+    "Action duration (s)"
+  ],
+  [
+    "动作间休息(s)",
+    "Rest between actions (s)"
+  ],
+  [
+    "随机种子（先登记再生成）",
+    "Random seed (register before generation)"
+  ],
+  [
+    "每次采集持续时间，可按设置修改；默认 3 秒。",
+    "Capture duration; editable in settings; default 3 s."
+  ],
+  [
+    "匿名参与者编号，例如 P001。研究采集时从实验配置读取。",
+    "Anonymous participant ID, e.g. P001. Research capture reads it from the experiment config."
+  ],
+  [
+    "房间或采集场景编号，例如 R01、LAB-A。研究采集时从实验配置读取。",
+    "Room or scene ID, e.g. R01 or LAB-A. Research capture reads it from the experiment config."
+  ],
+  [
+    "接收设备的自定义编号，例如 ESP32-RX-01。研究采集时从实验配置读取。",
+    "Custom receiver ID, e.g. ESP32-RX-01. Research capture reads it from the experiment config."
+  ],
+  [
+    "发射端（普通路由器、ESP32 SoftAP 或专用发射端）与接收端之间的直线距离，单位：米。",
+    "Straight-line distance between the transmitter (router, ESP32 SoftAP or dedicated transmitter) and receiver, in metres."
+  ],
+  [
+    "发射端与接收端的直线距离；保存到 session_manifest.csv 和每个记录的 .meta.json。单位：米。",
+    "Straight-line Tx–Rx distance; saved to session_manifest.csv and each record .meta.json, in metres."
+  ],
+  [
+    "组数",
+    "Groups"
+  ],
+  [
+    "每次动作前的等待时间，上下按钮每次增减 1 秒。",
+    "Wait time before each action; the buttons change it by 1 second."
+  ],
+  [
+    "增益码范围 AGC 0–255 / FFT -128–127；0,0 仅用于恢复自动，码值不是 dB",
+    "Gain-code ranges: AGC 0–255 / FFT -128–127; 0,0 is reserved for automatic gain; codes are not dB"
+  ],
+  [
+    "增益实验已在运行",
+    "A gain experiment is already running"
+  ],
+  [
+    "必须确认固定链路及填写目标 MAC",
+    "Confirm fixed link settings and enter the target MAC"
+  ],
+  [
+    "请先读取新版固件增益状态，确认支持协议后启动",
+    "Read the updated firmware gain status and verify the protocol before starting"
+  ],
+  [
+    "请选择采集目录中的 csi_data.csv；raw_serial.jsonl 仅作审计日志，不能直接提供同包 CSI 向量",
+    "Select csi_data.csv in the capture directory. raw_serial.jsonl is an audit log and cannot supply same-packet CSI vectors"
+  ],
+  [
+    "plan_actions 必须恰好包含 static、sit down、stand up，可改变排列顺序。",
+    "plan_actions must contain exactly static, sit down and stand up; their order may vary."
+  ],
+  [
+    "请填写 session_id，或点击“新建实验”。",
+    "Enter session_id or click New session."
+  ],
+  [
+    "请在实验配置中修改 send_interval_ms 或 csi_output_type，并使用新的 session_id 启动采集。",
+    "Change send_interval_ms or csi_output_type in the experiment config and start a new session_id."
+  ],
+  [
+    "请输入人员、session、地点、接收设备、路由器标签和目标发送 MAC 后再开始采集。",
+    "Enter participant, session, location, receiver, router and target source MAC before capture."
+  ],
+  [
+    "请点击“新建实验”创建新的 session，不要在当前 session 中途改编号。",
+    "Click New session to create a new session; do not change the ID during the current session."
+  ],
+  [
+    "动作采集中，不能启动增益实验",
+    "Stop action capture before starting the gain experiment"
+  ],
+  [
+    "采集 60 秒空房参考",
+    "Record 60 s empty-room reference"
+  ],
+  [
+    "空房参考：未采集（请先建立实验 session）",
+    "Empty-room reference: not recorded (create an experiment session first)."
+  ],
+  [
+    "人员站立静止基线 60 秒",
+    "60 s standing-person baseline"
+  ],
+  [
+    "网络",
+    "Network"
+  ],
+  [
+    "MAC 地址无效：{0}",
+    "Invalid MAC address: {0}"
+  ],
+  [
+    "动作标签不安全：{0}",
+    "Unsafe action label: {0}"
+  ],
+  [
+    "未找到实验配置：{0}。请复制 config/experiment_config.example.json 并填写人员、会话与地点信息后采集。",
+    "Experiment config not found: {0}. Copy config/experiment_config.example.json and fill participant/session/room metadata before collection."
+  ],
+  [
+    "实验配置缺少必填字段：{0}",
+    "Experiment config missing required fields: {0}"
+  ],
+  [
+    "{0} 只能包含英文字母、数字、'.'、'_' 或 '-'（最多 64 字符）",
+    "{0} must contain only letters, digits, '.', '_' or '-' (maximum 64 characters)"
+  ],
+  [
+    "date 必须采用 YYYY-MM-DD 格式",
+    "date must use YYYY-MM-DD"
+  ],
+  [
+    "send_interval_ms 必须大于零",
+    "send_interval_ms must be greater than zero"
+  ],
+  [
+    "distance_m 必须是以米为单位的数值",
+    "distance_m must be a number in meters"
+  ],
+  [
+    "distance_m 必须大于零",
+    "distance_m must be greater than zero"
+  ],
+  [
+    "fall_type 必须为 demonstrated_fall 或 incident_fall",
+    "fall_type must be demonstrated_fall or incident_fall"
+  ],
+  [
+    "ESP-IDF CSI 的 csi_component_order 必须为 imag_real_interleaved",
+    "csi_component_order must be imag_real_interleaved for ESP-IDF CSI"
+  ],
+  [
+    "calibration_role 必须为 activity、empty_room_reference 或 static_reference",
+    "calibration_role must be activity, empty_room_reference, or static_reference"
+  ],
+  [
+    "{0} 必须是有限正数",
+    "{0} must be a finite positive number"
+  ],
+  [
+    "transmitter_experiment_id 必须为最多 31 字符的紧凑 ASCII 编号",
+    "transmitter_experiment_id must be a compact ASCII ID with at most 31 characters"
+  ],
+  [
+    "录制期间不能更改采集角色",
+    "Cannot update the capture role while a recording is active"
+  ],
+  [
+    "不支持的采集角色：{0}",
+    "Unsupported calibration role: {0}"
+  ],
+  [
+    "已有正在进行的记录",
+    "A recording is already active"
+  ],
+  [
+    "动作采集前需要静态基线：{0}",
+    "Static baseline is required before activity collection: {0}"
+  ],
+  [
+    "没有正在进行的记录",
+    "No active recording"
+  ],
+  [
+    "现有会话的 {0} 元数据不匹配：清单={1}，配置={2}",
+    "Existing session metadata mismatch for {0}: manifest={1}, config={2}"
+  ],
+  [
+    "现有会话的 {0} 条件不匹配：清单={1}，配置={2}；请新建 session_id",
+    "Existing session condition mismatch for {0}: manifest={1}, config={2}; start a new session_id"
+  ],
+  [
+    "当前会话不能使用这组人员/地点标签：\n{0}\n\n请更换 session_id 后重新启动。",
+    "These participant/location labels cannot be used for the current session:\n{0}\n\nUse a new session_id and restart."
+  ],
+  [
+    "尚未采集",
+    "missing"
+  ],
+  [
+    "未知",
+    "unknown"
+  ],
+  [
+    "警告",
+    "warn"
+  ],
+  [
+    "持续时间={0}秒，质量={1}",
+    "duration={0}s, quality={1}"
+  ],
+  [
+    "尚未建立实验会话：请点击“新建实验”或“加载配置”。",
+    "No experiment session is active: select New session or Load."
+  ],
+  [
+    "空房参考：未采集（请先建立实验会话）",
+    "Empty-room reference: not recorded (create a session first)."
+  ],
+  [
+    "站立静止",
+    "static"
+  ],
+  [
+    "坐下",
+    "sit down"
+  ],
+  [
+    "站起",
+    "stand up"
+  ],
+  [
+    "无人",
+    "none"
+  ],
+  [
+    "有人",
+    "someone"
+  ],
+  [
+    "移动",
+    "move"
+  ],
+  [
+    "无人 / 移动",
+    "Empty / moving"
+  ],
+  [
+    "有人 / 静止",
+    "Occupied / still"
+  ],
+  [
+    "人员",
+    "Occupancy"
+  ],
+  [
+    "移动",
+    "Movement"
+  ],
+  [
+    "人员阈值",
+    "Occupancy threshold"
+  ],
+  [
+    "移动阈值",
+    "Movement threshold"
+  ],
+  [
+    "操作系统报告错误（{0}）：{1}",
+    "[Errno {0}] {1}"
+  ],
+  [
+    "权限不足",
+    "Permission denied"
+  ],
+  [
+    "找不到文件或目录",
+    "No such file or directory"
+  ],
+  [
+    "文件已存在",
+    "File exists"
+  ],
+  [
+    "设备空间不足",
+    "No space left on device"
+  ],
+  [
+    "数值输入无效：{0}",
+    "could not convert string to float: {0}"
+  ],
+  [
+    "数值数量不正确：期望 {0}，实际 {1}",
+    "not enough values to unpack (expected {0}, got {1})"
+  ],
+  [
+    "数值数量过多：期望 {0}",
+    "too many values to unpack (expected {0})"
+  ],
+  [
+    "开始采集后尚未收到有效数据；已记录失败，请补采。",
+    "No valid data arrived after capture started. Failure recorded; repeat this segment."
+  ],
+  [
+    "采集等待数据超时，已保存已有数据；请补采。",
+    "Capture timed out while waiting for data. Existing data saved; repeat this segment."
+  ],
+  [
+    "自动增益状态未核验，请读取增益状态后重试。",
+    "Automatic gain has not been verified. Read the gain status and retry."
+  ],
+  [
+    "没有有效实验配置，请重新加载或新建 session。",
+    "No valid experiment config. Reload or create a new session."
+  ],
+  [
+    "增益采集中，不能修改实验",
+    "Stop gain capture before changing the experiment"
+  ],
+  [
+    "实验配置未启用：{0}",
+    "Experiment configuration was not activated: {0}"
+  ],
+  [
+    "采集标签未生效：{0}",
+    "Capture labels were not applied: {0}"
+  ],
+  [
+    "trial 进行中，不能切换 session。",
+    "Cannot switch session while a trial is active."
+  ],
+  [
+    "采集进行中，不能修改人员或地点标签。",
+    "Cannot change participant or location labels during capture."
+  ],
+  [
+    "采集进行中，不能修改复数 CSI 或采集项目。",
+    "Cannot change complex CSI or capture items during capture."
+  ],
+  [
+    "已生成 {0}：{1} 组，{2} 个动作，种子 {3}；动作与休息共 {4} 分 {5} 秒（另加首段准备与保存确认）；顺序表：{6}。请勿中途退出。",
+    "Generated {0}: {1} group(s), {2} trials, seed {3}; actions and rest {4}m {5}s (plus initial preparation and save confirmation); plan: {6}. Do not exit during capture."
+  ],
+  [
+    "变换",
+    "Transforms"
+  ],
+  [
+    "Y 轴对数",
+    "Log Y"
+  ],
+  [
+    "X 轴对数",
+    "Log X"
+  ],
+  [
+    "功率谱（FFT）",
+    "Power Spectrum (FFT)"
+  ],
+  [
+    "降采样",
+    "Downsample"
+  ],
+  [
+    "仅显示可见范围",
+    "Clip to View"
+  ],
+  [
+    "最大曲线数：",
+    "Max Traces:"
+  ],
+  [
+    "峰值",
+    "Peak"
+  ],
+  [
+    "丢弃隐藏曲线",
+    "Forget hidden traces"
+  ],
+  [
+    "均值",
+    "Mean"
+  ],
+  [
+    "间隔取样",
+    "Subsample"
+  ],
+  [
+    "平均",
+    "Average"
+  ],
+  [
+    "透明度",
+    "Alpha"
+  ],
+  [
+    "网格",
+    "Grid"
+  ],
+  [
+    "显示 X 轴网格",
+    "Show X Grid"
+  ],
+  [
+    "显示 Y 轴网格",
+    "Show Y Grid"
+  ],
+  [
+    "不透明度",
+    "Opacity"
+  ],
+  [
+    "数据点",
+    "Points"
+  ],
+  [
+    "显示全部",
+    "View All"
+  ],
+  [
+    "X 轴",
+    "X axis"
+  ],
+  [
+    "Y 轴",
+    "Y axis"
+  ],
+  [
+    "关联坐标轴：",
+    "Link Axis:"
+  ],
+  [
+    "手动",
+    "Manual"
+  ],
+  [
+    "反转坐标轴",
+    "Invert Axis"
+  ],
+  [
+    "启用鼠标",
+    "Mouse Enabled"
+  ],
+  [
+    "仅可见数据",
+    "Visible Data Only"
+  ],
+  [
+    "仅自动平移",
+    "Auto Pan Only"
+  ],
+  [
+    "鼠标模式",
+    "Mouse Mode"
+  ],
+  [
+    "三键模式",
+    "3 button"
+  ],
+  [
+    "单键模式",
+    "1 button"
+  ],
+  [
+    "导出…",
+    "Export..."
+  ],
+  [
+    "导出",
+    "Export"
+  ],
+  [
+    "关闭",
+    "Close"
+  ],
+  [
+    "复制",
+    "Copy"
+  ],
+  [
+    "导出项目：",
+    "Item to export:"
+  ],
+  [
+    "导出格式",
+    "Export format"
+  ],
+  [
+    "原始曲线数据（CSV）",
+    "CSV of original plot data"
+  ],
+  [
+    "图像文件（PNG、TIF、JPG 等）",
+    "Image File (PNG, TIF, JPG, ...)"
+  ],
+  [
+    "Matplotlib 窗口",
+    "Matplotlib Window"
+  ],
+  [
+    "可缩放矢量图（SVG）",
+    "Scalable Vector Graphics (SVG)"
+  ],
+  [
+    "导出选项",
+    "Export options"
+  ],
+  [
+    "宽度",
+    "width"
+  ],
+  [
+    "高度",
+    "height"
+  ],
+  [
+    "背景",
+    "background"
+  ],
+  [
+    "抗锯齿",
+    "antialias"
+  ],
+  [
+    "反转数值",
+    "invertValue"
+  ],
+  [
+    "分隔符",
+    "separator"
+  ],
+  [
+    "精度",
+    "precision"
+  ],
+  [
+    "列排列",
+    "columnMode"
+  ],
+  [
+    "逗号",
+    "comma"
+  ],
+  [
+    "制表符",
+    "tab"
+  ],
+  [
+    "每条曲线使用 (x,y)",
+    "(x,y) per plot"
+  ],
+  [
+    "全部曲线使用 (x,y,y,y)",
+    "(x,y,y,y) for all plots"
+  ],
+  [
+    "整个场景",
+    "Entire Scene"
+  ],
+  [
+    "绘图",
+    "Plot"
+  ],
+  [
+    "数据集",
+    "Data set"
+  ],
+  [
+    "保存为…",
+    "Save as..."
+  ],
+  [
+    "保存为",
+    "Save As"
+  ],
+  [
+    "漂移",
+    "Wander"
+  ],
+  [
+    "抖动",
+    "Jitter"
+  ],
+  [
+    "漂移人员阈值",
+    "Wander occupancy threshold"
+  ],
+  [
+    "抖动移动阈值",
+    "Jitter movement threshold"
+  ],
+  [
+    "CSI 触发模式",
+    "CSI trigger mode"
+  ],
+  [
+    "Wi-Fi 网络选择",
+    "Wi-Fi network selector"
+  ]
+]

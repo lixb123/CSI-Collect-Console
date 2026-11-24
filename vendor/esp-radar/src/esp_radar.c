@@ -628,6 +628,16 @@ static esp_err_t esp_radar_rebuild_csi_data(const wifi_csi_info_t *info, const e
 
         filtered_info->rx_ctrl_info = *rx_ctrl_info;
         filtered_info->rx_seq = info->rx_seq;
+        filtered_info->smoothing = info->rx_ctrl.smoothing;
+        filtered_info->not_sounding = info->rx_ctrl.not_sounding;
+        filtered_info->aggregation = info->rx_ctrl.aggregation;
+        filtered_info->fec_coding = info->rx_ctrl.fec_coding;
+        filtered_info->sgi = info->rx_ctrl.sgi;
+        filtered_info->ampdu_cnt = info->rx_ctrl.ampdu_cnt;
+        filtered_info->ant = info->rx_ctrl.ant;
+        filtered_info->sig_len = info->rx_ctrl.sig_len;
+        filtered_info->rx_state = info->rx_ctrl.rx_state;
+        filtered_info->first_word_invalid = info->first_word_invalid ? 1 : 0;
         filtered_info->data_type = s_ctx.lltf_bit_mode ? WIFI_CSI_DATA_TYPE_INT16 : WIFI_CSI_DATA_TYPE_INT8;
         filtered_info->raw_data = info->buf;
         filtered_info->raw_len  = info->len;

@@ -83,7 +83,7 @@ class AcquisitionQualityTests(unittest.TestCase):
         import esp_csi_tool as gui
         import pandas as pd
         link = ConnectionIdentity()
-        link.note_log(f'I (42969) wifi_cmd: Connected to 2A1511 (bssid: {AP}, channel: 1)')
+        link.note_log(f'I (42969) wifi_cmd: Connected to TEST_AP (bssid: {AP}, channel: 1)')
         for uptime in (42987, 43988):
             link.note_telemetry({'device_uptime_ms': uptime, 'wifi_connected': 0, 'send_mode': 'router_ping'})
             self.assertEqual(link.bssid, AP)

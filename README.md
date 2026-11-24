@@ -102,11 +102,11 @@ The last command opens offline mode without an ESP32, which is useful for config
 python esp_csi_tool.py -p COM_RX
 ```
 
-The default window opens in English with Radar model enabled and Wi-Fi Auto connect disabled. The Collection panel is independent from Radar model: Activity occupies its own row, Raw data and Collection start at equal widths, and disabling Radar model hides its complete panel and title while leaving collection controls active. See [tools/GUI使用说明_CN.md](tools/GUI使用说明_CN.md) for the interface, curve colors, units, and operator procedure.
+Open **Collection** to switch between fall recognition, static gain intervention, packet interval and energy, and the action-order audit. Serial controls remain available across all pages. [Collector guide (Chinese)](tools/GUI使用说明_CN.md)
 
 ![CSI-Collect-Console actual interface](docs/_static/csi-collector-interface.png)
 
-The screenshot shows the actual collector window in offline mode: Raw data and Collection share the upper display area, Activity uses a full row inside Collection, and Radar model is an independent lower panel.
+The Collection page in offline mode, with the four experiment tabs visible.
 
 The trigger dropdown can be changed at runtime:
 
