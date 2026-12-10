@@ -102,13 +102,14 @@ Interrupted recordings are retained with `status=aborted` for diagnosis, but val
 
 For cross-person, cross-session, and cross-room AI claims:
 
-- collect all six core actions in every session;
+- collect all 14 core actions in every session; use **Empty-room activity (no person)** for formal `none` trials;
+- record the 60-second empty-room and standing references separately; neither reference counts toward strict action coverage;
 - randomize action order;
 - collect at least two sessions on different days per participant;
 - use at least three rooms and log device geometry;
 - reserve a complete participant, room, and date before model selection;
 - split by manifest keys, never by individual adjacent recordings;
-- keep structurally valid test recordings even when their quality is poor.
+- use complete, quality-passing formal trials for strict core coverage; retain structurally valid degraded recordings in the raw archive for a separately defined robustness evaluation.
 
 For ISAC/ISCC sweeps, change one controlled factor at a time and create a new session/config for each condition. Useful factors include send interval, channel, 20/40 MHz bandwidth, MCS/rate, CSI LTF type, distance, orientation, obstruction, interference load, and compute placement.
 
