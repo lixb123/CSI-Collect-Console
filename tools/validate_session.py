@@ -71,8 +71,9 @@ def validate(session_root: Path, require_core_actions: bool = False,
         covered_actions = {
             row.get("action", "")
             for row in rows
-            if (row.get("action", "") == "none"
-                or row.get("calibration_role", "").strip() == "activity")
+            if (row.get("calibration_role", "").strip() == "activity"
+                and row.get("status", "").strip() == "complete"
+                and row.get("quality_status", "").strip() == "pass")
         }
         missing = sorted(CORE_ACTIONS - covered_actions)
         if missing:
