@@ -242,6 +242,7 @@ COLLECTION_ITEMS = [
     ('unknown', 'unknown', 'activity', '未选择', 'Not selected'),
     ('empty_room_reference', 'none', 'empty_room_reference',
      '空房参考（无人环境）', 'Empty-room reference'),
+    ('activity_none', 'none', 'activity', '空房正式试次（无人）', 'Empty-room activity (no person)'),
     ('activity_static', 'static', 'activity', '站立静止动作', 'Standing-still activity'),
     ('activity_walk_slow', 'walk_slow', 'activity', '慢走', 'Slow walking'),
     ('activity_walk_fast', 'walk_fast', 'activity', '快走', 'Fast walking'),
